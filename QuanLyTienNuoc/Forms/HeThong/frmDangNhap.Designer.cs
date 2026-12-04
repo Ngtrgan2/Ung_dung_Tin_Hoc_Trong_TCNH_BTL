@@ -30,7 +30,7 @@
             this.lbltieude.AutoSize = true;
             this.lbltieude.Font = new System.Drawing.Font("Segoe UI", 15.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(163)));
             this.lbltieude.ForeColor = System.Drawing.SystemColors.HotTrack;
-            this.lbltieude.Location = new System.Drawing.Point(438, 100);
+            this.lbltieude.Location = new System.Drawing.Point(436, 107);
             this.lbltieude.Name = "lbltieude";
             this.lbltieude.Size = new System.Drawing.Size(257, 30);
             this.lbltieude.TabIndex = 0;
@@ -93,18 +93,18 @@
             // 
             // btnDangNhap
             // 
-            this.btnDangNhap.Location = new System.Drawing.Point(652, 290);
+            this.btnDangNhap.Location = new System.Drawing.Point(441, 299);
             this.btnDangNhap.Name = "btnDangNhap";
-            this.btnDangNhap.Size = new System.Drawing.Size(86, 26);
+            this.btnDangNhap.Size = new System.Drawing.Size(116, 36);
             this.btnDangNhap.TabIndex = 6;
             this.btnDangNhap.Text = "Đăng Nhập";
             this.btnDangNhap.UseVisualStyleBackColor = true;
             // 
             // btnThoat
             // 
-            this.btnThoat.Location = new System.Drawing.Point(652, 322);
+            this.btnThoat.Location = new System.Drawing.Point(577, 299);
             this.btnThoat.Name = "btnThoat";
-            this.btnThoat.Size = new System.Drawing.Size(86, 26);
+            this.btnThoat.Size = new System.Drawing.Size(116, 36);
             this.btnThoat.TabIndex = 7;
             this.btnThoat.Text = "Thoát";
             this.btnThoat.UseVisualStyleBackColor = true;
@@ -113,7 +113,7 @@
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 16F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(1141, 706);
+            this.ClientSize = new System.Drawing.Size(1183, 433);
             this.Controls.Add(this.btnThoat);
             this.Controls.Add(this.btnDangNhap);
             this.Controls.Add(this.chkHienMatKhau);

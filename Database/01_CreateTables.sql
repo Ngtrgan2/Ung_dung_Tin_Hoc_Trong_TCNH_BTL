@@ -1,4 +1,3 @@
--- Script tạo cơ sở dữ liệu và các bảng cho hệ thống Quản lý tiền nước
 CREATE DATABASE QuanLyTienNuoc;
 GO
 

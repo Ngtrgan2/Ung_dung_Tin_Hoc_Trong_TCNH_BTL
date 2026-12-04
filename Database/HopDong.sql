@@ -1,0 +1,23 @@
+CREATE TABLE HopDong (
+MaHopDong VARCHAR(25) PRIMARY KEY,
+MaKH VARCHAR(20) NOT NULL,
+MaTuyen VARCHAR(20) NOT NULL,
+MaLoaiKH VARCHAR(20) NOT NULL,
+DiaChiSuDung NVARCHAR(255) NOT NULL,
+SoNhanKhau INT NOT NULL CONSTRAINT DF_HopDong_SoNhanKhau DEFAULT 4,
+HeSoDinhMuc DECIMAL(5,2) NOT NULL CONSTRAINT DF_HopDong_HeSoDinhMuc DEFAULT 1.00,
+NgayKy DATE NOT NULL,
+NgayThanhLy DATE NULL,
+TrangThai NVARCHAR(30) NOT NULL CONSTRAINT DF_HopDong_TrangThai DEFAULT N'Đang hiệu lực',
+CONSTRAINT CK_HopDong_SoNhanKhau CHECK (SoNhanKhau > 0),
+CONSTRAINT CK_HopDong_HeSoDinhMuc CHECK (HeSoDinhMuc > 0),
+CONSTRAINT CK_HopDong_NgayThanhLy CHECK (NgayThanhLy IS NULL OR NgayThanhLy >= NgayKy),
+CONSTRAINT CK_HopDong_TrangThai CHECK (TrangThai IN (N'Đang hiệu lực', N'Tạm ngừng', N'Đã thanh lý'))
+);
+GO
+
+ALTER TABLE HopDong
+ADD CONSTRAINT FK_HopDong_KhachHang FOREIGN KEY (MaKH) REFERENCES KhachHang(MaKH),
+CONSTRAINT FK_HopDong_TuyenNuoc FOREIGN KEY (MaTuyen) REFERENCES TuyenNuoc(MaTuyen),
+CONSTRAINT FK_HopDong_LoaiKhachHang FOREIGN KEY (MaLoaiKH) REFERENCES LoaiKhachHang(MaLoaiKH);
+GO

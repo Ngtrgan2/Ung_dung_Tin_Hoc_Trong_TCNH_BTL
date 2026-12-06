@@ -30,19 +30,18 @@
             this.lbltieude.AutoSize = true;
             this.lbltieude.Font = new System.Drawing.Font("Segoe UI", 15.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(163)));
             this.lbltieude.ForeColor = System.Drawing.SystemColors.HotTrack;
-            this.lbltieude.Location = new System.Drawing.Point(436, 107);
+            this.lbltieude.Location = new System.Drawing.Point(266, 101);
             this.lbltieude.Name = "lbltieude";
             this.lbltieude.Size = new System.Drawing.Size(257, 30);
             this.lbltieude.TabIndex = 0;
             this.lbltieude.Text = "ĐĂNG NHẬP HỆ THỐNG";
             this.lbltieude.TextAlign = System.Drawing.ContentAlignment.TopCenter;
-            this.lbltieude.Click += new System.EventHandler(this.label1_Click);
             // 
             // LBLTAIKHOAN
             // 
             this.LBLTAIKHOAN.AutoSize = true;
             this.LBLTAIKHOAN.Font = new System.Drawing.Font("Segoe UI", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.LBLTAIKHOAN.Location = new System.Drawing.Point(277, 201);
+            this.LBLTAIKHOAN.Location = new System.Drawing.Point(107, 188);
             this.LBLTAIKHOAN.Name = "LBLTAIKHOAN";
             this.LBLTAIKHOAN.Size = new System.Drawing.Size(102, 17);
             this.LBLTAIKHOAN.TabIndex = 1;
@@ -51,7 +50,7 @@
             // txtTaiKhoan
             // 
             this.txtTaiKhoan.Font = new System.Drawing.Font("Segoe UI", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.txtTaiKhoan.Location = new System.Drawing.Point(389, 198);
+            this.txtTaiKhoan.Location = new System.Drawing.Point(219, 185);
             this.txtTaiKhoan.Margin = new System.Windows.Forms.Padding(3, 2, 3, 2);
             this.txtTaiKhoan.Name = "txtTaiKhoan";
             this.txtTaiKhoan.Size = new System.Drawing.Size(349, 25);
@@ -61,17 +60,16 @@
             // 
             this.lblMatkhau.AutoSize = true;
             this.lblMatkhau.Font = new System.Drawing.Font("Segoe UI", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lblMatkhau.Location = new System.Drawing.Point(308, 252);
+            this.lblMatkhau.Location = new System.Drawing.Point(138, 239);
             this.lblMatkhau.Name = "lblMatkhau";
             this.lblMatkhau.Size = new System.Drawing.Size(71, 17);
             this.lblMatkhau.TabIndex = 3;
             this.lblMatkhau.Text = "Mật Khẩu :";
-            this.lblMatkhau.Click += new System.EventHandler(this.label1_Click_1);
             // 
             // txtMatKhau
             // 
             this.txtMatKhau.Font = new System.Drawing.Font("Segoe UI", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.txtMatKhau.Location = new System.Drawing.Point(389, 244);
+            this.txtMatKhau.Location = new System.Drawing.Point(219, 231);
             this.txtMatKhau.Margin = new System.Windows.Forms.Padding(3, 2, 3, 2);
             this.txtMatKhau.Name = "txtMatKhau";
             this.txtMatKhau.Size = new System.Drawing.Size(349, 25);
@@ -82,7 +80,7 @@
             // 
             this.chkHienMatKhau.AutoSize = true;
             this.chkHienMatKhau.Font = new System.Drawing.Font("Segoe UI Semibold", 9.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.chkHienMatKhau.Location = new System.Drawing.Point(389, 273);
+            this.chkHienMatKhau.Location = new System.Drawing.Point(219, 260);
             this.chkHienMatKhau.Margin = new System.Windows.Forms.Padding(3, 2, 3, 2);
             this.chkHienMatKhau.Name = "chkHienMatKhau";
             this.chkHienMatKhau.Size = new System.Drawing.Size(118, 21);
@@ -90,30 +88,34 @@
             this.chkHienMatKhau.Text = "Hiện Mật Khẩu";
             this.chkHienMatKhau.TextAlign = System.Drawing.ContentAlignment.TopCenter;
             this.chkHienMatKhau.UseVisualStyleBackColor = true;
+            this.chkHienMatKhau.CheckedChanged += new System.EventHandler(this.chkHienMatKhau_CheckedChanged);
             // 
             // btnDangNhap
             // 
-            this.btnDangNhap.Location = new System.Drawing.Point(441, 299);
+            this.btnDangNhap.Location = new System.Drawing.Point(271, 286);
             this.btnDangNhap.Name = "btnDangNhap";
             this.btnDangNhap.Size = new System.Drawing.Size(116, 36);
             this.btnDangNhap.TabIndex = 6;
             this.btnDangNhap.Text = "Đăng Nhập";
             this.btnDangNhap.UseVisualStyleBackColor = true;
+            this.btnDangNhap.Click += new System.EventHandler(this.btnDangNhap_Click);
             // 
             // btnThoat
             // 
-            this.btnThoat.Location = new System.Drawing.Point(577, 299);
+            this.btnThoat.Location = new System.Drawing.Point(407, 286);
             this.btnThoat.Name = "btnThoat";
             this.btnThoat.Size = new System.Drawing.Size(116, 36);
             this.btnThoat.TabIndex = 7;
             this.btnThoat.Text = "Thoát";
             this.btnThoat.UseVisualStyleBackColor = true;
+            this.btnThoat.Click += new System.EventHandler(this.btnThoat_Click);
             // 
             // frmDangNhap
             // 
+            this.AcceptButton = this.btnDangNhap;
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 16F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(1183, 433);
+            this.ClientSize = new System.Drawing.Size(764, 433);
             this.Controls.Add(this.btnThoat);
             this.Controls.Add(this.btnDangNhap);
             this.Controls.Add(this.chkHienMatKhau);
@@ -129,6 +131,7 @@
             this.Name = "frmDangNhap";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             this.Text = "ĐĂNG NHẬP HỆ THỐNG - QUẢN LÝ TIỀN NƯỚC";
+            this.Load += new System.EventHandler(this.frmDangNhap_Load);
             this.ResumeLayout(false);
             this.PerformLayout();
 

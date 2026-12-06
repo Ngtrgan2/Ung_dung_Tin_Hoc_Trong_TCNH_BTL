@@ -52,17 +52,18 @@ ROLLBACK TRANSACTION;
 RETURN;
 END;
 
-;WITH TongThuHD AS (
+DECLARE @TongThuHD TABLE (MaHoaDon VARCHAR(30) PRIMARY KEY, TongThu DECIMAL(18,0));
+INSERT INTO @TongThuHD (MaHoaDon, TongThu)
 SELECT
 a.MaHoaDon,
-ISNULL(SUM(CASE WHEN pt.TrangThai = N'Hợp lệ' THEN pt.SoTienThu ELSE 0 END), 0) AS TongThu
+ISNULL(SUM(CASE WHEN pt.TrangThai = N'Hợp lệ' THEN pt.SoTienThu ELSE 0 END), 0)
 FROM @AffectedHD a
 LEFT JOIN PhieuThu pt ON a.MaHoaDon = pt.MaHoaDon
-GROUP BY a.MaHoaDon
-)
+GROUP BY a.MaHoaDon;
+
 IF EXISTS (
 SELECT 1
-FROM TongThuHD t
+FROM @TongThuHD t
 JOIN HoaDon hd ON t.MaHoaDon = hd.MaHoaDon
 WHERE t.TongThu > hd.TongTienThanhToan
 )
@@ -72,14 +73,6 @@ ROLLBACK TRANSACTION;
 RETURN;
 END;
 
-;WITH TongThuHD AS (
-SELECT
-a.MaHoaDon,
-ISNULL(SUM(CASE WHEN pt.TrangThai = N'Hợp lệ' THEN pt.SoTienThu ELSE 0 END), 0) AS TongThu
-FROM @AffectedHD a
-LEFT JOIN PhieuThu pt ON a.MaHoaDon = pt.MaHoaDon
-GROUP BY a.MaHoaDon
-)
 UPDATE hd
 SET
 hd.SoTienDaThu = t.TongThu,
@@ -89,7 +82,7 @@ WHEN t.TongThu < hd.TongTienThanhToan THEN N'Thanh toán một phần'
 ELSE N'Đã thanh toán'
 END
 FROM HoaDon hd
-JOIN TongThuHD t ON hd.MaHoaDon = t.MaHoaDon
+JOIN @TongThuHD t ON hd.MaHoaDon = t.MaHoaDon
 WHERE hd.TrangThai <> N'Đã hủy';
 END;
 GO

@@ -1,13 +1,11 @@
 ﻿using System;
 using System.Data;
 using System.Data.SqlClient;
-using System.Drawing;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Windows.Forms;
 using QuanLyTienNuoc.DAL;
-using QuanLyTienNuoc.UI;
 
 namespace QuanLyTienNuoc.Forms.HeThong
 {
@@ -20,37 +18,11 @@ namespace QuanLyTienNuoc.Forms.HeThong
         public frmDangNhap()
         {
             InitializeComponent();
-            HydroTheme.ApplyFormDefaults(this);
-            CauHinhKhungNhapLieu(pnlTaiKhoanBox, txtTaiKhoan);
-            CauHinhKhungNhapLieu(pnlMatKhauBox, txtMatKhau);
-        }
-
-        private static void CauHinhKhungNhapLieu(Panel khung, TextBox oNhap)
-        {
-            if (khung == null || oNhap == null)
-            {
-                return;
-            }
-
-            HydroTheme.EnableDoubleBuffer(khung);
-            khung.Cursor = Cursors.IBeam;
-            khung.Click += (s, e) => oNhap.Focus();
-            khung.Paint += (s, e) =>
-            {
-                Color mauVien = oNhap.Focused ? HydroTheme.WaterOcean : HydroTheme.BorderControl;
-                using (Pen borderPen = new Pen(mauVien, 1f))
-                {
-                    e.Graphics.DrawRectangle(borderPen, 0, 0, khung.Width - 1, khung.Height - 1);
-                }
-            };
-
-            oNhap.Enter += (s, e) => khung.Invalidate();
-            oNhap.Leave += (s, e) => khung.Invalidate();
         }
 
         private void frmDangNhap_Load(object sender, EventArgs e)
         {
-            txtTaiKhoan.Focus();
+            ActiveControl = txtTaiKhoan;
         }
 
         private void chkHienMatKhau_CheckedChanged(object sender, EventArgs e)
@@ -338,10 +310,6 @@ namespace QuanLyTienNuoc.Forms.HeThong
             return "127.0.0.1";
         }
 
-        private void lblBrandFooter_Click(object sender, EventArgs e)
-        {
-
-        }
     }
 
     public static class PhienDangNhap

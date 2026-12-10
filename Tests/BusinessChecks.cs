@@ -4,6 +4,8 @@ using System.Linq;
 using QuanLyTienNuoc.DAL;
 using QuanLyTienNuoc.Forms.HeThong;
 using QuanLyTienNuoc.Forms.NghiepVu;
+using QuanLyTienNuoc.Reports;
+using CrystalDecisions.CrystalReports.Engine;
 using System.Drawing;
 using System.Windows.Forms;
 using System.Reflection;
@@ -35,6 +37,13 @@ internal static class BusinessChecks
             Reject(()=>Total(bands,-1),"Reject negative volume");Reject(()=>Total(bands,5,0),"Reject zero quota");Reject(()=>Total(bands,5,1.03m),"Reject fractional thresholds unsupported by integer detail schema");
             var gap=bands.Copy();gap.Rows[1]["TuM3"]=11;Reject(()=>Total(gap,35),"Reject gaps in price tiers");
             Check(frmChiSoNuoc.IsAbnormal(41,20)&&frmChiSoNuoc.IsAbnormal(9,20)&&!frmChiSoNuoc.IsAbnormal(40,20),"Abnormal volume boundaries");
+            Check(BaoCaoDichVu.DocSoTienBangChu(0)=="Không đồng.","Zero VND in words");
+            Check(BaoCaoDichVu.DocSoTienBangChu(68000)=="Sáu mươi tám nghìn đồng chẵn.","Even thousand VND in words");
+            Check(BaoCaoDichVu.DocSoTienBangChu(105000)=="Một trăm linh năm nghìn đồng chẵn.","Linh nam rule in words");
+            Check(BaoCaoDichVu.DocSoTienBangChu(124775)=="Một trăm hai mươi bốn nghìn bảy trăm bảy mươi lăm đồng.","124,775 VND in words");
+            Check(BaoCaoDichVu.DocSoTienBangChu(1012000)=="Một triệu không trăm mười hai nghìn đồng chẵn.","Zero hundred middle group in words");
+            Check(BaoCaoDichVu.DocSoTienBangChu(21000)=="Hai mươi mốt nghìn đồng chẵn.","Mot rule after twenty in words");
+            Reject(()=>BaoCaoDichVu.DocSoTienBangChu(-1),"Reject negative money in words");
             if(args.Contains("--database")) { Database(); CheckSupportScreen(); }
             Console.WriteLine("Passed "+count+" checks.");return 0;
         }
@@ -48,7 +57,8 @@ internal static class BusinessChecks
         using(var tx=new GiaoDichNghiepVu())
         {
             PhienDangNhap.VaiTro="KeToan";Reject(()=>NghiepVuChinh.Require(tx,"KeToan"),"Reject stale/spoofed session role");PhienDangNhap.VaiTro="Admin";
-            DanhMucNghiepVu.SaveRoute(tx,null,prefix,"Tuyến thử nghiệm","Khu thử nghiệm",PhienDangNhap.MaNV,true);
+            string recorder=Convert.ToString(tx.Scalar("SELECT TOP 1 n.MaNV FROM NhanVien n JOIN TaiKhoan tk ON tk.MaNV=n.MaNV WHERE n.TrangThai=1 AND n.ChucVu=N'Ghi chỉ số' AND tk.VaiTro='GhiChiSo' AND tk.TrangThai=1"));
+            DanhMucNghiepVu.SaveRoute(tx,null,prefix,"Tuyến thử nghiệm","Khu thử nghiệm",recorder,true);
             Check(Convert.ToInt32(tx.Scalar("SELECT COUNT(*) FROM TuyenNuoc WHERE MaTuyen=@p0",prefix))==1,"Create route");
             tx.Execute("INSERT INTO KhachHang(MaKH,HoTen,DiaChiLienHe) VALUES(@p0,N'Khách thử nghiệm',N'Địa chỉ thử')",prefix);
             tx.Execute("INSERT INTO LoaiKhachHang(MaLoaiKH,TenLoaiKH,LaLuyTien) VALUES(@p0,N'Loại thử nghiệm',1)",prefix);
@@ -63,13 +73,22 @@ internal static class BusinessChecks
             int reading=Convert.ToInt32(tx.Scalar("INSERT INTO ChiSoNuoc(MaHopDong,MaDongHo,KyThang,KyNam,ChiSoCu,ChiSoMoi,SanLuongM3,MaNVGhi) VALUES(@p0,@p0,2,2001,0,35,35,@p1);SELECT SCOPE_IDENTITY();",prefix,PhienDangNhap.MaNV));
             Reject(()=>NghiepVuChinh.CreateInvoice(tx,prefix,2,2001,DateTime.Today.AddDays(15)),"Reject unsealed reading");
             tx.Execute("UPDATE ChiSoNuoc SET TrangThai=N'Đã chốt' WHERE MaChiSo=@p0",reading);
+            var preview=NghiepVuChinh.PreviewContract(prefix,2,2001,tx);
+            Check(preview.Volume==35 && preview.Water==320500m && preview.Total==368575m && preview.Lines.Rows.Count==4,"Preview progressive calculation matches before billing");
             invoice=NghiepVuChinh.CreateInvoice(tx,prefix,2,2001,DateTime.Today.AddDays(15));
+            Check(invoice=="HD200102-001","Sequential period invoice code HDYYYYMM-NNN");
             Check(Convert.ToDecimal(tx.Scalar("SELECT TongTienThanhToan FROM HoaDon WHERE MaHoaDon=@p0",invoice))==368575m,"Persist exact bill amount with taxes");
             Check(Convert.ToInt32(tx.Scalar("SELECT COUNT(*) FROM ChiTietHoaDon WHERE MaHoaDon=@p0",invoice))==4,"Persist four price detail rows");
             Check(Convert.ToString(tx.Scalar("SELECT TrangThai FROM ChiSoNuoc WHERE MaChiSo=@p0",reading))=="Đã lập HĐ","Link sealed readings to bill");
             Reject(()=>NghiepVuChinh.CreateInvoice(tx,prefix,2,2001,DateTime.Today.AddDays(15)),"Reject duplicate contract-period bill");
             Reject(()=>NghiepVuChinh.Collect(tx,invoice,100,"Tiền mặt","",""),"Reject collection on draft");
+            Reject(()=>BaoCaoDichVu.TaoReportHoaDon(invoice,tx),"Reject VAT invoice export on draft");
             NghiepVuChinh.Issue(tx,invoice);
+            using(var vatDoc=BaoCaoDichVu.TaoReportHoaDon(invoice,tx))
+            {
+                Check(((TextObject)vatDoc.ReportDefinition.ReportObjects["Text4"]).Text=="HÓA ĐƠN GIÁ TRỊ GIA TĂNG (TIỀN NƯỚC)","Official VAT invoice title");
+                Check(((TextObject)vatDoc.ReportDefinition.ReportObjects["Text12"]).Text.Contains(BaoCaoDichVu.DocSoTienBangChu(368575m)),"Official VAT invoice includes amount in words");
+            }
             Reject(()=>NghiepVuChinh.Issue(tx,invoice),"Reject double issuance");
             Reject(()=>NghiepVuChinh.Collect(tx,invoice,368576,"Tiền mặt","",""),"Reject overpayment");
             Reject(()=>NghiepVuChinh.Collect(tx,invoice,100,"Chuyển khoản","",""),"Require bank reference");
@@ -90,6 +109,7 @@ internal static class BusinessChecks
             int cancel=HoTroNghiepVu.Send(tx,"Hủy hóa đơn","HoaDon",invoice,"Hủy thử nghiệm","Kiểm tra quy trình");
             HoTroNghiepVu.Process(tx,tx.Query("SELECT * FROM YeuCauHoTro WHERE MaTicket=@p0",cancel).Rows[0],"Xong","Đã kiểm tra");
             Check(Convert.ToString(tx.Scalar("SELECT TrangThai FROM HoaDon WHERE MaHoaDon=@p0",invoice))=="Đã hủy","Ticket cancels invoice");
+            Reject(()=>BaoCaoDichVu.TaoReportHoaDon(invoice,tx),"Reject VAT invoice export on cancelled invoice");
             Check(tx.Scalar("SELECT MaHoaDon FROM ChiSoNuoc WHERE MaChiSo=@p0",reading)==DBNull.Value,"Cancellation releases readings for rebilling");
             int unlock=HoTroNghiepVu.Send(tx,"Mở khóa chỉ số","ChiSoNuoc",reading.ToString(),"Mở khóa thử nghiệm","Ghi nhầm chỉ số");
             HoTroNghiepVu.Process(tx,tx.Query("SELECT * FROM YeuCauHoTro WHERE MaTicket=@p0",unlock).Rows[0],"Xong","Đã kiểm tra");
@@ -102,8 +122,36 @@ internal static class BusinessChecks
             DanhMucNghiepVu.SaveMeter(tx,null,newMeter,"SN"+newMeter,prefix,100,10000,new DateTime(2001,2,15),null,null,0,"Hoạt động");
             tx.Execute("INSERT INTO ChiSoNuoc(MaHopDong,MaDongHo,KyThang,KyNam,ChiSoCu,ChiSoMoi,SanLuongM3,TrangThai,MaNVGhi) VALUES(@p0,@p1,2,2001,100,105,5,N'Đã chốt',@p2)",prefix,newMeter,PhienDangNhap.MaNV);
             string replacementBill=NghiepVuChinh.CreateInvoice(tx,prefix,2,2001,DateTime.Today.AddDays(15));
+            Check(replacementBill=="HD200102-002","Sequential invoice code increments after cancelled bill");
             Check(Convert.ToInt32(tx.Scalar("SELECT TongSanLuongM3 FROM HoaDon WHERE MaHoaDon=@p0",replacementBill))==40,"Bill combines old and replacement meter usage");
             Check(Convert.ToDecimal(tx.Scalar("SELECT TongTienThanhToan FROM HoaDon WHERE MaHoaDon=@p0",replacementBill))==451950,"Apply tiers once to combined consumption");
+
+            string routeB=prefix+"B", cReady=prefix+"R1", cIncomplete=prefix+"R2", cZero=prefix+"R3";
+            DanhMucNghiepVu.SaveRoute(tx,null,routeB,"Tuyến B","Khu B",recorder,true);
+            foreach(string c in new[]{cReady,cIncomplete,cZero})
+                tx.Execute("INSERT INTO HopDong(MaHopDong,MaKH,MaTuyen,MaLoaiKH,DiaChiSuDung,NgayKy) VALUES(@p0,@p1,@p2,@p1,N'Địa chỉ B','20010101')",c,prefix,routeB);
+            DanhMucNghiepVu.SaveMeter(tx,null,cReady,"SN"+cReady,cReady,0,10000,new DateTime(2001,1,1),null,null,0,"Hoạt động");
+            DanhMucNghiepVu.SaveMeter(tx,null,cZero,"SN"+cZero,cZero,50,10000,new DateTime(2001,1,1),null,null,0,"Hoạt động");
+            DanhMucNghiepVu.SaveMeter(tx,null,cIncomplete,"SN"+cIncomplete,cIncomplete,0,10000,new DateTime(2001,1,1),null,null,0,"Hoạt động");
+            tx.Execute("INSERT INTO ChiSoNuoc(MaHopDong,MaDongHo,KyThang,KyNam,ChiSoCu,ChiSoMoi,SanLuongM3,LoaiGhiSo,TrangThai,MaNVGhi) VALUES(@p0,@p0,3,2001,0,10,10,N'Chốt thay đồng hồ',N'Đã chốt',@p1)",cIncomplete,PhienDangNhap.MaNV);
+            DanhMucNghiepVu.SaveMeter(tx,tx.Query("SELECT * FROM DongHo WHERE MaDongHo=@p0",cIncomplete).Rows[0],cIncomplete,"SN"+cIncomplete,cIncomplete,0,10000,new DateTime(2001,1,1),null,new DateTime(2001,3,10),10,"Đã thay thế");
+            DanhMucNghiepVu.SaveMeter(tx,null,cIncomplete+"N","SN"+cIncomplete+"N",cIncomplete,0,10000,new DateTime(2001,3,10),null,null,0,"Hoạt động");
+            tx.Execute("INSERT INTO ChiSoNuoc(MaHopDong,MaDongHo,KyThang,KyNam,ChiSoCu,ChiSoMoi,SanLuongM3,TrangThai,MaNVGhi) VALUES(@p0,@p1,3,2001,0,5,5,N'Mới nhập',@p2)",cIncomplete,cIncomplete+"N",PhienDangNhap.MaNV);
+            tx.Execute("INSERT INTO ChiSoNuoc(MaHopDong,MaDongHo,KyThang,KyNam,ChiSoCu,ChiSoMoi,SanLuongM3,TrangThai,MaNVGhi) VALUES(@p0,@p0,3,2001,0,25,25,N'Đã chốt',@p1)",cReady,PhienDangNhap.MaNV);
+            tx.Execute("INSERT INTO ChiSoNuoc(MaHopDong,MaDongHo,KyThang,KyNam,ChiSoCu,ChiSoMoi,SanLuongM3,TrangThai,MaNVGhi) VALUES(@p0,@p0,3,2001,50,50,0,N'Đã chốt',@p1)",cZero,PhienDangNhap.MaNV);
+            tx.Execute("INSERT INTO ChiSoNuoc(MaHopDong,MaDongHo,KyThang,KyNam,ChiSoCu,ChiSoMoi,SanLuongM3,TrangThai,MaNVGhi) VALUES(@p0,@p1,3,2001,105,120,15,N'Đã chốt',@p2)",prefix,newMeter,PhienDangNhap.MaNV);
+
+            var zeroPreview=NghiepVuChinh.PreviewContract(cZero,3,2001,tx);
+            Check(zeroPreview.Volume==0 && zeroPreview.Total==0m && zeroPreview.Lines.Rows.Count==0,"Zero m3 preview has zero total and no tier lines");
+            var pendingRouteB=NghiepVuChinh.QueryPendingContracts(3,2001,routeB,tx);
+            Check(pendingRouteB.Rows.Count==3 && pendingRouteB.AsEnumerable().Count(r=>Convert.ToBoolean(r["DuDieuKien"]))==2,"Pending contracts query marks 2 ready and 1 incomplete on route B");
+            tx.Execute("INSERT INTO HoaDon(MaHoaDon,MaHopDong,MaKH,MaDotGia,KyThang,KyNam,HanThanhToan,TongSanLuongM3,TyLeVATApDung,TyLePhiBVMTApDung,TienNuocTruocThue,TienVAT,TienPhiBVMT,TongTienThanhToan,TrangThai,MaNVLap,LyDoHuy,MaNVHuy,NgayHuy) VALUES(@p0,@p1,@p2,@p3,3,2001,@p4,0,5,10,0,0,0,0,N'Đã hủy',@p5,N'Legacy ID',@p5,GETDATE())","HD200103-LEGACYGUID",cReady,prefix,price,DateTime.Today,PhienDangNhap.MaNV);
+            var createdRouteB=NghiepVuChinh.CreateInvoicesByScope(tx,3,2001,DateTime.Today.AddDays(15),routeB,false);
+            Check(createdRouteB.Count==2 && createdRouteB[0]=="HD200103-001" && createdRouteB[1]=="HD200103-002","Batch create by route bills only ready contracts with clean sequential IDs ignoring legacy codes");
+            Check(Convert.ToInt32(tx.Scalar("SELECT COUNT(*) FROM HoaDon WHERE MaHopDong=@p0 AND KyThang=3 AND KyNam=2001",prefix))==0,"Batch create by route does not touch other routes");
+            int issuedRouteB=NghiepVuChinh.IssueInvoicesByScope(tx,3,2001,routeB);
+            Check(issuedRouteB==2,"Batch issue by route issues all drafts on selected route");
+            Check(Convert.ToString(tx.Scalar("SELECT TrangThai FROM HoaDon WHERE MaHopDong=@p0 AND KyThang=3 AND KyNam=2001",cZero))=="Đã thanh toán","Zero m3 issued bill settles automatically");
             // No Commit: all fixture data and audit rows are rolled back, including immutable records.
         }
         Check(Convert.ToInt32(db.ExecuteScalar("SELECT COUNT(*) FROM TuyenNuoc WHERE MaTuyen=@id",new System.Data.SqlClient.SqlParameter("@id",prefix)))==0,"All test fixtures rolled back");
@@ -132,7 +180,7 @@ internal static class BusinessChecks
         using(form)
         {
             form.ShowInTaskbar=false;form.StartPosition=FormStartPosition.Manual;form.Location=new Point(-20000,-20000);form.Size=new Size(1120,650);form.Show();
-            var loadingField=form.GetType().GetField("loading",BindingFlags.Instance|BindingFlags.NonPublic);
+            var loadingField=form.GetType().GetField("loading",BindingFlags.Instance|BindingFlags.NonPublic) ?? form.GetType().GetField("_loading",BindingFlags.Instance|BindingFlags.NonPublic);
             DateTime end=DateTime.UtcNow.AddSeconds(30);
             do {Application.DoEvents();System.Threading.Thread.Sleep(10);} while(loadingField!=null && (bool)loadingField.GetValue(form) && DateTime.UtcNow<end);
             Check(loadingField==null || !(bool)loadingField.GetValue(form),form.Name+" finished loading");
@@ -140,11 +188,54 @@ internal static class BusinessChecks
             Check(bar.Visible && bar.Bottom<=form.ClientSize.Height && bar.Height>=20,form.Name+" print/export toolbar visible");
             foreach(Control control in form.Controls)if(control!=bar && control.Dock==DockStyle.Fill)Check(control.Bottom<=bar.Top,form.Name+" toolbar does not overlap content");
             using(var bmp=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(bmp,new Rectangle(Point.Empty,form.Size));bmp.Save("Tests/"+form.Name+"-business.png");}
+            if(form is frmHoaDon)
+            {
+                var cboTuyenField=form.GetType().GetField("cboTuyen",BindingFlags.Instance|BindingFlags.NonPublic);
+                var cboKhField=form.GetType().GetField("cboKhachHangChoLap",BindingFlags.Instance|BindingFlags.NonPublic);
+                var cboFilterField=form.GetType().GetField("cboFilter",BindingFlags.Instance|BindingFlags.NonPublic);
+                Check(cboTuyenField!=null && cboKhField!=null && cboFilterField!=null,"frmHoaDon exposes route, status and pending customer selectors");
+                var cboTuyen=(ComboBox)cboTuyenField.GetValue(form);
+                var cboKh=(ComboBox)cboKhField.GetValue(form);
+                var cboFilter=(ComboBox)cboFilterField.GetValue(form);
+                Check(cboTuyen.Items.Count>=2 && cboFilter.Parent!=null && cboFilter.Items.Count>=5,"frmHoaDon loads routes and invoice status filters");
+                var dtpKy=(DateTimePicker)form.GetType().GetField("dtpKy",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(form);
+                var dbUi=new KetNoi();
+                int tempCs=Convert.ToInt32(dbUi.ExecuteScalar("INSERT INTO ChiSoNuoc(MaHopDong,MaDongHo,KyThang,KyNam,ChiSoCu,ChiSoMoi,SanLuongM3,TrangThai,MaNVGhi) VALUES('HDG-2026-001','DH001',1,2026,100,118,18,N'Đã chốt','NV02'); SELECT SCOPE_IDENTITY();"));
+                try
+                {
+                    dtpKy.Value=new DateTime(2026,1,1);
+                    DateTime waitEnd=DateTime.UtcNow.AddSeconds(15);
+                    do {Application.DoEvents();System.Threading.Thread.Sleep(10);} while(loadingField!=null && (bool)loadingField.GetValue(form) && DateTime.UtcNow<waitEnd);
+                    cboTuyen.SelectedValue="T01";Application.DoEvents();
+                    Check(cboKh.Items.Count==1,"Route filter scopes pending customer selector to sealed contracts on T01");
+                    cboKh.SelectedIndex=0;Application.DoEvents();
+                    var detailGrid=(DataGridView)form.GetType().GetField("dgvDetail",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(form);
+                    var lblTotal=(Label)form.GetType().GetField("lblTotal",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(form);
+                    Check(detailGrid.DataSource is DataTable && ((DataTable)detailGrid.DataSource).Rows.Count==2 && lblTotal.Text.Contains("152.720"),"Selecting pending customer previews 2 progressive tiers and exact 152.720 VND total");
+                    var tabs=(TabControl)form.GetType().GetField("tabDanhSach",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(form);
+                    tabs.SelectedIndex=1;Application.DoEvents();
+                    tabs.SelectedIndex=0;Application.DoEvents();
+                    Check(cboKh.SelectedIndex==-1,"Switching back to invoices tab clears stale pending customer selection");
+                    Reject(()=>{try{form.GetType().GetMethod("ResolvePendingContract",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(form,null);}catch(TargetInvocationException tie){throw tie.InnerException;}},"Billing from invoices tab requires choosing customer on pending tab");
+                    tabs.SelectedIndex=0;
+                    cboTuyen.SelectedValue="";Application.DoEvents();
+                    dtpKy.Value=new DateTime(2026,11,1);
+                    do {Application.DoEvents();System.Threading.Thread.Sleep(10);} while(loadingField!=null && (bool)loadingField.GetValue(form) && DateTime.UtcNow<waitEnd);
+                    var loadTask=(System.Threading.Tasks.Task)form.GetType().GetMethod("LoadDataAsync",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(form,new object[]{"HD202611-001"});
+                    while(!loadTask.IsCompleted && DateTime.UtcNow<waitEnd){Application.DoEvents();System.Threading.Thread.Sleep(10);}
+                    Check(detailGrid.DataSource is DataTable && ((DataTable)detailGrid.DataSource).Rows.Count==2,"Focusing invoice automatically loads its tier detail rows");
+                }
+                finally
+                {
+                    dbUi.ExecuteNonQuery("DELETE FROM ChiSoNuoc WHERE MaChiSo=@id",new System.Data.SqlClient.SqlParameter("@id",tempCs));
+                }
+                Check(bar.Items.Cast<ToolStripItem>().Any(i=>i.Text=="Lập + Phát hành KH chọn"),"frmHoaDon toolbar avoids unescaped ampersand mnemonic");
+                Check(bar.Items.Cast<ToolStripItem>().Any(i=>i.Text.Contains("Hóa đơn GTGT")),"frmHoaDon toolbar includes official VAT invoice export");
+            }
             if(form is frmBaoCao)
             {
-                var overdue=(DataGridView)form.GetType().GetField("overdueGrid",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(form);
-                var paid=(DataGridView)form.GetType().GetField("collectedGrid",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(form);
-                Check(overdue.DataSource is DataTable && paid.DataSource is DataTable,"Overdue and collected report queries load");
+                var grids=(System.Collections.Generic.Dictionary<string,DataGridView>)form.GetType().GetField("_grids",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(form);
+                Check(grids["NO_QUA_HAN"].DataSource is DataTable && grids["BANG_KE_PHIEU_THU"].DataSource is DataTable,"Overdue and collected report queries load");
             }
         }
     }

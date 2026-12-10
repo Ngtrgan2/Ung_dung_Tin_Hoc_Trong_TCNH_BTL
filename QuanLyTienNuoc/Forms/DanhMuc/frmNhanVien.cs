@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using QuanLyTienNuoc.DAL;
+using QuanLyTienNuoc.Forms.HeThong;
 using QuanLyTienNuoc.UI;
 
 namespace QuanLyTienNuoc.Forms.DanhMuc
@@ -10,7 +12,9 @@ namespace QuanLyTienNuoc.Forms.DanhMuc
     public partial class frmNhanVien : Form
     {
         private DataTable data;
+        private DataRow original;
         private bool loading;
+        private bool CanEdit { get { return PhienDangNhap.VaiTro == "Admin"; } }
         private readonly Dictionary<string, Control> fields;
         public frmNhanVien()
         {
@@ -30,7 +34,12 @@ namespace QuanLyTienNuoc.Forms.DanhMuc
             txtSearch.TextChanged += (s, e) => ApplyFilter();
             cboFilter.SelectedIndexChanged += (s, e) => ApplyFilter();
             dgvList.SelectionChanged += (s, e) => ShowSelected();
-            btnNew.Click += (s, e) => { dgvList.ClearSelection(); HydroScreen.Fill(fields, null); lblEditor.Text = "Nhập hồ sơ mới"; };
+            btnNew.Click += (s, e) => { dgvList.ClearSelection(); original = null; HydroScreen.Fill(fields, null); txtMaNV.ReadOnly = false; lblEditor.Text = "Nhập hồ sơ mới"; };
+            btnSave.Click += async (s, e) => await SaveAsync(false);
+            btnStop.Click += async (s, e) => await SaveAsync(true);
+            btnSave.Enabled = btnStop.Enabled = btnNew.Enabled = CanEdit;
+            txtMaNV.MaxLength = 20; txtHoTen.MaxLength = 100; txtSoDienThoai.MaxLength = 20; txtEmail.MaxLength = 100;
+            lblEditorNote.Text = CanEdit ? "Lưu hồ sơ nhân viên hoặc ngừng dùng khi nhân viên nghỉ việc." : "Tài khoản hiện tại chỉ có quyền xem danh mục nhân viên.";
         }
         private async Task LoadDataAsync()
         {
@@ -63,8 +72,24 @@ namespace QuanLyTienNuoc.Forms.DanhMuc
         private void ShowSelected()
         {
             if (IsDisposed || Disposing) return;
-            var row = HydroScreen.Selected(dgvList); HydroScreen.Fill(fields, row);
+            var row = HydroScreen.Selected(dgvList); original = row; HydroScreen.Fill(fields, row);
+            txtMaNV.ReadOnly = row != null;
             lblEditor.Text = row == null ? "Thông tin hồ sơ" : "Chi tiết hồ sơ đang chọn";
+        }
+        private async Task SaveAsync(bool stop)
+        {
+            if (loading || !CanEdit) return;
+            if (stop && (original == null || MessageBox.Show(this, "Ngừng dùng nhân viên đang chọn?", "Nhân viên", MessageBoxButtons.YesNo) != DialogResult.Yes)) return;
+            try
+            {
+                using (var tx = new GiaoDichNghiepVu())
+                {
+                    DanhMucNghiepVu.SaveStaff(tx, original, txtMaNV.Text.Trim(), txtHoTen.Text.Trim(), cboChucVu.Text.Trim(), txtSoDienThoai.Text.Trim(), txtEmail.Text.Trim(), !stop && cboTrangThai.SelectedIndex == 0);
+                    tx.Commit();
+                }
+                await LoadDataAsync(); lblStatus.Text = "Đã lưu hồ sơ nhân viên.";
+            }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Không thể lưu nhân viên", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         }
     }
 }

@@ -22,6 +22,21 @@ namespace QuanLyTienNuoc.Forms.NghiepVu
             txtSearch.TextChanged += (s, e) => ApplyFilter(); cboFilter.SelectedIndexChanged += (s, e) => ApplyFilter();
             dgvList.CellClick += async (s, e) => { if (e.RowIndex >= 0) await LoadHistoryAsync(); };
             dgvList.KeyUp += async (s, e) => await LoadHistoryAsync();
+            var bar = NghiepVuUI.Toolbar(this);
+            NghiepVuUI.Action(bar, "Xuất danh sách KH (CSV)", (s, e) => ExportGrid(dgvList, "TraCuu_KhachHang"));
+            NghiepVuUI.Action(bar, "Xuất lịch sử đang chọn (CSV)", (s, e) => ExportGrid(tabHistory.SelectedIndex == 0 ? dgvChiSo : tabHistory.SelectedIndex == 1 ? dgvHoaDon : dgvPhieuThu, "TraCuu_LichSu_" + (selectedKey ?? "KH")));
+        }
+        private void ExportGrid(DataGridView grid, string name)
+        {
+            try
+            {
+                DataTable dt = grid.DataSource is DataView dv ? dv.ToTable() : grid.DataSource as DataTable;
+                if (dt == null || dt.Rows.Count == 0) throw new InvalidOperationException("Chưa có dữ liệu để xuất.");
+                DataTable copy = dt.Copy();
+                foreach (DataGridViewColumn c in grid.Columns) if (copy.Columns.Contains(c.DataPropertyName)) copy.Columns[c.DataPropertyName].ColumnName = c.HeaderText;
+                NghiepVuUI.Export(this, copy, name);
+            }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Xuất tra cứu", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         }
         private async Task LoadDataAsync()
         {

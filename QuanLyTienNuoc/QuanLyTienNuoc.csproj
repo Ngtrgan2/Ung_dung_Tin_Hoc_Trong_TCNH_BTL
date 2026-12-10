@@ -78,6 +78,7 @@
     <Compile Include="Forms\DanhMuc\frmNhanVien.Designer.cs">
       <DependentUpon>frmNhanVien.cs</DependentUpon>
     </Compile>
+    <Compile Include="Forms\DanhMuc\frmHoDangKyTuyen.cs"><SubType>Form</SubType></Compile>
     <Compile Include="Forms\DanhMuc\frmTuyenNuoc.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -170,6 +171,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Reports\GiayBaoTienNuoc.rpt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Reports\HopDongCapNuoc.rpt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Reports\PhieuThuTienNuoc.rpt">

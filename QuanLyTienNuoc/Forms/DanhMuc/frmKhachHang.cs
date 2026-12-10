@@ -5,11 +5,15 @@ using System.Drawing;
 using System.Windows.Forms;
 using QuanLyTienNuoc.DAL;
 using QuanLyTienNuoc.UI;
+using QuanLyTienNuoc.Forms.HeThong;
 
 namespace QuanLyTienNuoc.Forms.DanhMuc
 {
     public partial class frmKhachHang : Form
     {
+        private readonly ComboBox cboLocTuyenKH = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
+        private bool CanEdit { get { return PhienDangNhap.VaiTro == "Admin" || PhienDangNhap.VaiTro == "GhiChiSo"; } }
+        private SqlParameter[] ScopeParameters() { return new[] { new SqlParameter("@scope", PhienDangNhap.VaiTro == "GhiChiSo" ? 1 : 0), new SqlParameter("@nv", PhienDangNhap.MaNV ?? "") }; }
         private DataTable _dtKhachHang;
         private DataTable _dtHopDong;
         private DataTable _dtKhachHangCombo;
@@ -25,6 +29,15 @@ namespace QuanLyTienNuoc.Forms.DanhMuc
             HydroTheme.FormatDataGridView(dgvKhachHang);
             HydroTheme.FormatDataGridView(dgvHopDong);
 
+            tlpFilterKH.ColumnCount = 5;
+            tlpFilterKH.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 175F));
+            tlpFilterKH.Controls.Add(cboLocTuyenKH, 4, 0);
+            cboLocTuyenKH.SelectedIndexChanged += (s, e) => { if (!_dangKhoiTaoBoLoc) ApDungBoLocKhachHang(); };
+            btnThemKH.Enabled = btnCapNhatKH.Enabled = btnKyHopDong.Enabled = btnCapNhatHD.Enabled = CanEdit;
+            numHeSoDinhMuc.DecimalPlaces = 2;
+            numHeSoDinhMuc.Minimum = 1;
+            numHeSoDinhMuc.Increment = 1;
+            cboLoaiKhachHangHD.SelectedIndexChanged += (s, e) => { if (!_dangKhoiTaoBoLoc) CapNhatDinhMuc(); };
             CauHinhDanhMucTinh();
             CauHinhCotBangKhachHang();
             CauHinhCotBangHopDong();
@@ -102,6 +115,7 @@ namespace QuanLyTienNuoc.Forms.DanhMuc
                 FillWeight = 24F
             });
 
+            dgvKhachHang.Columns.Add(new DataGridViewTextBoxColumn { Name = "colTuyenKH", DataPropertyName = "TuyenCapNuoc", HeaderText = "Tuyến cấp nước", FillWeight = 22F });
             DataGridViewTextBoxColumn colSoHD = new DataGridViewTextBoxColumn
             {
                 Name = "colSoHopDong",
@@ -217,6 +231,7 @@ namespace QuanLyTienNuoc.Forms.DanhMuc
                 TaiDanhMucThamChieu(db);
                 TaiDanhSachKhachHang(db);
                 TaiDanhSachHopDong(db);
+                ApDungBoLocKhachHang();
                 CapNhatBadgeTongQuan();
             }
             catch
@@ -242,9 +257,11 @@ namespace QuanLyTienNuoc.Forms.DanhMuc
                            TrangThai,
                            (MaKH + N' - ' + HoTen) AS HienThi
                     FROM KhachHang
-                    ORDER BY CASE WHEN TrangThai = N'Đang hoạt động' THEN 0 ELSE 1 END, MaKH ASC");
+                    WHERE (@scope=0 OR NOT EXISTS(SELECT 1 FROM HopDong h WHERE h.MaKH=KhachHang.MaKH)
+                        OR EXISTS(SELECT 1 FROM HopDong h JOIN TuyenNuoc t ON t.MaTuyen=h.MaTuyen WHERE h.MaKH=KhachHang.MaKH AND t.MaNVPhuTrach=@nv))
+                    ORDER BY CASE WHEN TrangThai = N'Đang hoạt động' THEN 0 ELSE 1 END, MaKH ASC", ScopeParameters());
 
-                cboKhachHangHD.DataSource = _dtKhachHangCombo;
+                cboKhachHangHD.DataSource = new DataView(_dtKhachHangCombo) { RowFilter = "TrangThai = 'Đang hoạt động'" };
                 cboKhachHangHD.DisplayMember = "HienThi";
                 cboKhachHangHD.ValueMember = "MaKH";
                 if (!string.IsNullOrEmpty(maKHDangChonCombo))
@@ -254,12 +271,13 @@ namespace QuanLyTienNuoc.Forms.DanhMuc
 
                 DataTable dtTuyen = db.ExecuteQuery(@"
                     SELECT MaTuyen,
-                           TenTuyen,
+                           TenTuyen, TrangThai,
                            (MaTuyen + N' - ' + TenTuyen) AS HienThi
                     FROM TuyenNuoc
-                    ORDER BY CASE WHEN TrangThai = 1 THEN 0 ELSE 1 END, MaTuyen ASC");
+                    WHERE (@scope=0 OR MaNVPhuTrach=@nv)
+                    ORDER BY CASE WHEN TrangThai = 1 THEN 0 ELSE 1 END, MaTuyen ASC", ScopeParameters());
 
-                cboTuyenNuocHD.DataSource = dtTuyen;
+                cboTuyenNuocHD.DataSource = new DataView(dtTuyen) { RowFilter = "TrangThai = true" };
                 cboTuyenNuocHD.DisplayMember = "HienThi";
                 cboTuyenNuocHD.ValueMember = "MaTuyen";
                 if (!string.IsNullOrEmpty(maTuyenDangChonCombo))
@@ -276,6 +294,12 @@ namespace QuanLyTienNuoc.Forms.DanhMuc
                     dtTuyenLoc.Rows.Add(row["MaTuyen"].ToString(), row["HienThi"].ToString());
                 }
 
+                string selectedRoute = Convert.ToString(cboLocTuyenKH.SelectedValue);
+                cboLocTuyenKH.DisplayMember = "HienThi";
+                cboLocTuyenKH.ValueMember = "MaTuyen";
+                cboLocTuyenKH.DataSource = dtTuyenLoc.Copy();
+                cboLocTuyenKH.SelectedValue = selectedRoute;
+                if (cboLocTuyenKH.SelectedIndex < 0) cboLocTuyenKH.SelectedIndex = 0;
                 cboLocTuyenHD.DataSource = dtTuyenLoc;
                 cboLocTuyenHD.DisplayMember = "HienThi";
                 cboLocTuyenHD.ValueMember = "MaTuyen";
@@ -290,7 +314,7 @@ namespace QuanLyTienNuoc.Forms.DanhMuc
 
                 DataTable dtLoai = db.ExecuteQuery(@"
                     SELECT MaLoaiKH,
-                           TenLoaiKH,
+                           TenLoaiKH, LaLuyTien,
                            (MaLoaiKH + N' - ' + TenLoaiKH) AS HienThi
                     FROM LoaiKhachHang
                     ORDER BY CASE MaLoaiKH WHEN 'SH' THEN 0 WHEN 'HC' THEN 1 WHEN 'SX' THEN 2 ELSE 3 END, MaLoaiKH ASC");
@@ -319,9 +343,13 @@ namespace QuanLyTienNuoc.Forms.DanhMuc
                        kh.SoDienThoai,
                        kh.Email,
                        kh.TrangThai,
+                       ISNULL(STUFF((SELECT DISTINCT N', ' + t.TenTuyen FROM HopDong h JOIN TuyenNuoc t ON t.MaTuyen=h.MaTuyen
+                           WHERE h.MaKH=kh.MaKH AND (@scope=0 OR t.MaNVPhuTrach=@nv) FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'),1,2,N''),N'Chưa có hợp đồng') AS TuyenCapNuoc,
                        (SELECT COUNT(*) FROM HopDong hd WHERE hd.MaKH = kh.MaKH) AS SoHopDong
                 FROM KhachHang kh
-                ORDER BY kh.MaKH ASC");
+                WHERE (@scope=0 OR NOT EXISTS(SELECT 1 FROM HopDong h WHERE h.MaKH=kh.MaKH)
+                    OR EXISTS(SELECT 1 FROM HopDong h JOIN TuyenNuoc t ON t.MaTuyen=h.MaTuyen WHERE h.MaKH=kh.MaKH AND t.MaNVPhuTrach=@nv))
+                ORDER BY kh.MaKH ASC", ScopeParameters());
 
             ApDungBoLocKhachHang();
         }
@@ -347,7 +375,8 @@ namespace QuanLyTienNuoc.Forms.DanhMuc
                 INNER JOIN KhachHang kh ON hd.MaKH = kh.MaKH
                 LEFT JOIN TuyenNuoc tn ON hd.MaTuyen = tn.MaTuyen
                 LEFT JOIN LoaiKhachHang lk ON hd.MaLoaiKH = lk.MaLoaiKH
-                ORDER BY hd.NgayKy DESC, hd.MaHopDong DESC");
+                WHERE (@scope=0 OR tn.MaNVPhuTrach=@nv)
+                ORDER BY hd.NgayKy DESC, hd.MaHopDong DESC", ScopeParameters());
 
             ApDungBoLocHopDong();
         }
@@ -407,6 +436,14 @@ namespace QuanLyTienNuoc.Forms.DanhMuc
                 bieuThuc += string.Format(" AND TrangThai = '{0}'", locTrangThai);
             }
 
+            string route = Convert.ToString(cboLocTuyenKH.SelectedValue);
+            if (!string.IsNullOrEmpty(route) && _dtHopDong != null)
+            {
+                var ids = new System.Collections.Generic.List<string>();
+                foreach (DataRow row in _dtHopDong.Rows)
+                    if (Convert.ToString(row["MaTuyen"]) == route) ids.Add("'" + LamSachChuoiLoc(Convert.ToString(row["MaKH"])) + "'");
+                bieuThuc += ids.Count == 0 ? " AND 1=0" : " AND MaKH IN (" + string.Join(",", ids) + ")";
+            }
             dv.RowFilter = bieuThuc;
             dgvKhachHang.DataSource = dv;
             dgvKhachHang.ClearSelection();
@@ -590,6 +627,7 @@ namespace QuanLyTienNuoc.Forms.DanhMuc
         private void DatLaiFormHopDong(bool xoaBoLocTimKiem = false)
         {
             _maHopDongDangChon = string.Empty;
+            LocLuaChonHopDong(null);
             txtMaHopDong.ReadOnly = false;
             txtMaHopDong.BackColor = Color.White;
             txtMaHopDong.Text = SinhMaHopDongGoiY();
@@ -612,6 +650,7 @@ namespace QuanLyTienNuoc.Forms.DanhMuc
             txtDiaChiSuDung.Text = LayDiaChiLienHeKhachHangDangChon();
             numSoNhanKhau.Value = 4;
             numHeSoDinhMuc.Value = 1.00M;
+            CapNhatDinhMuc();
             dtpNgayKy.Value = DateTime.Today;
             chkCoThanhLy.Checked = false;
             dtpNgayThanhLy.Value = DateTime.Today;
@@ -667,231 +706,70 @@ namespace QuanLyTienNuoc.Forms.DanhMuc
             txtHoTen.Focus();
         }
 
-        private void btnThemKH_Click(object sender, EventArgs e)
+        private void LocLuaChonHopDong(DataRowView contract)
         {
-            string maKH = txtMaKH.Text.Trim().ToUpperInvariant();
-            string hoTen = txtHoTen.Text.Trim();
-            string cccd = txtCCCD_MST.Text.Trim();
-            string sdt = txtSoDienThoai.Text.Trim();
-            string email = txtEmail.Text.Trim();
-            string diaChi = txtDiaChiLienHe.Text.Trim();
-            string trangThai = cboTrangThaiKH.SelectedItem != null
-                ? cboTrangThaiKH.SelectedItem.ToString()
-                : "Đang hoạt động";
-
-            if (string.IsNullOrWhiteSpace(maKH))
-            {
-                MessageBox.Show("Vui lòng nhập Mã khách hàng.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                txtMaKH.Focus();
-                return;
-            }
-
-            if (string.IsNullOrWhiteSpace(hoTen))
-            {
-                MessageBox.Show("Vui lòng nhập Họ tên hoặc Tên đơn vị khách hàng.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                txtHoTen.Focus();
-                return;
-            }
-
-            if (string.IsNullOrWhiteSpace(diaChi))
-            {
-                MessageBox.Show("Vui lòng nhập Địa chỉ liên hệ của khách hàng.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                txtDiaChiLienHe.Focus();
-                return;
-            }
-
+            var customers = cboKhachHangHD.DataSource as DataView;
+            var routes = cboTuyenNuocHD.DataSource as DataView;
+            if (customers != null) customers.RowFilter = "TrangThai = 'Đang hoạt động'" + (contract == null ? "" : " OR MaKH = '" + LamSachChuoiLoc(Convert.ToString(contract["MaKH"])) + "'");
+            if (routes != null) routes.RowFilter = "TrangThai = true" + (contract == null ? "" : " OR MaTuyen = '" + LamSachChuoiLoc(Convert.ToString(contract["MaTuyen"])) + "'");
+        }
+        private void CapNhatDinhMuc()
+        {
+            var kind = cboLoaiKhachHangHD.SelectedItem as DataRowView;
+            bool progressive = kind != null && Convert.ToBoolean(kind["LaLuyTien"]);
+            numSoNhanKhau.Enabled = numHeSoDinhMuc.Enabled = progressive && CanEdit;
+            if (!progressive) { numSoNhanKhau.Value = 1; numHeSoDinhMuc.Value = 1; }
+        }
+        private void LuuKhachHang(bool create)
+        {
+            if (!CanEdit) return;
+            string id = create ? txtMaKH.Text.Trim().ToUpperInvariant() : _maKHDangChon;
             try
             {
-                KetNoi db = new KetNoi();
-
-                int tonTaiMa = Convert.ToInt32(db.ExecuteScalar(
-                    "SELECT COUNT(*) FROM KhachHang WHERE MaKH = @MaKH",
-                    new SqlParameter("@MaKH", maKH)) ?? 0);
-                if (tonTaiMa > 0)
+                using (var tx = new GiaoDichNghiepVu())
                 {
-                    MessageBox.Show(
-                        string.Format("Mã khách hàng '{0}' đã tồn tại trong hệ thống. Vui lòng nhấn 'Gợi ý' để lấy mã mới hoặc dùng nút 'Cập nhật'.", maKH),
-                        "Trùng mã khách hàng",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Warning);
-                    return;
+                    DanhMucNghiepVu.SaveCustomer(tx, create, id, txtHoTen.Text.Trim(), txtCCCD_MST.Text.Trim(), txtDiaChiLienHe.Text.Trim(), txtSoDienThoai.Text.Trim(), txtEmail.Text.Trim(), Convert.ToString(cboTrangThaiKH.SelectedItem));
+                    tx.Commit();
                 }
-
-                if (!string.IsNullOrEmpty(cccd))
-                {
-                    object maKHTrung = db.ExecuteScalar(
-                        "SELECT TOP 1 MaKH FROM KhachHang WHERE CCCD_MST = @CCCD",
-                        new SqlParameter("@CCCD", cccd));
-                    if (maKHTrung != null && maKHTrung != DBNull.Value)
-                    {
-                        MessageBox.Show(
-                            string.Format("Số CCCD / Mã số thuế '{0}' đã được đăng ký cho khách hàng '{1}'.", cccd, maKHTrung),
-                            "Trùng định danh CCCD / MST",
-                            MessageBoxButtons.OK,
-                            MessageBoxIcon.Warning);
-                        txtCCCD_MST.Focus();
-                        return;
-                    }
-                }
-
-                const string sqlInsert = @"
-                    INSERT INTO KhachHang (MaKH, HoTen, CCCD_MST, DiaChiLienHe, SoDienThoai, Email, TrangThai)
-                    VALUES (@MaKH, @HoTen, @CCCD_MST, @DiaChiLienHe, @SoDienThoai, @Email, @TrangThai)";
-
-                db.ExecuteNonQuery(
-                    sqlInsert,
-                    new SqlParameter("@MaKH", maKH),
-                    new SqlParameter("@HoTen", hoTen),
-                    new SqlParameter("@CCCD_MST", string.IsNullOrEmpty(cccd) ? (object)DBNull.Value : cccd),
-                    new SqlParameter("@DiaChiLienHe", diaChi),
-                    new SqlParameter("@SoDienThoai", string.IsNullOrEmpty(sdt) ? (object)DBNull.Value : sdt),
-                    new SqlParameter("@Email", string.IsNullOrEmpty(email) ? (object)DBNull.Value : email),
-                    new SqlParameter("@TrangThai", trangThai));
-
-                HydroTheme.GhiNhatKyHeThong(
-                    db,
-                    "Thêm mới hồ sơ khách hàng",
-                    "KhachHang",
-                    maKH,
-                    null,
-                    string.Format("HoTen={0}; CCCD_MST={1}; TrangThai={2}", hoTen, cccd, trangThai));
-
                 TaiToanBoDuLieu();
-                DatLaiFormKhachHang();
-
-                MessageBox.Show(
-                    string.Format("Đã thêm hồ sơ khách hàng '{0} - {1}' thành công.", maKH, hoTen),
-                    "Hoàn tất",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+                if (create)
+                {
+                    _maKHDangChon = id;
+                    ChuyenSangHopDongCuaKhachHang();
+                    MessageBox.Show("Đã tạo khách hàng. Hãy chọn tuyến và ký hợp đồng để tiếp tục lắp đồng hồ.", "Hoàn tất");
+                }
+                else MessageBox.Show("Đã cập nhật khách hàng.", "Hoàn tất");
             }
-            catch (Exception ex)
+            catch (Exception ex) { MessageBox.Show(ex.Message, "Không thể lưu khách hàng", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        }
+        private void LuuHopDong(bool create)
+        {
+            if (!CanEdit) return;
+            try
             {
-                MessageBox.Show(
-                    "Không thể thêm hồ sơ khách hàng. Chi tiết lỗi: " + ex.Message,
-                    "Lỗi cơ sở dữ liệu",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
+                using (var tx = new GiaoDichNghiepVu())
+                {
+                    DanhMucNghiepVu.SaveContract(tx, create, create ? txtMaHopDong.Text.Trim().ToUpperInvariant() : _maHopDongDangChon,
+                        Convert.ToString(cboKhachHangHD.SelectedValue), Convert.ToString(cboTuyenNuocHD.SelectedValue), Convert.ToString(cboLoaiKhachHangHD.SelectedValue),
+                        txtDiaChiSuDung.Text.Trim(), (int)numSoNhanKhau.Value, numHeSoDinhMuc.Value, dtpNgayKy.Value.Date,
+                        chkCoThanhLy.Checked ? (DateTime?)dtpNgayThanhLy.Value.Date : null, Convert.ToString(cboTrangThaiHD.SelectedItem));
+                    tx.Commit();
+                }
+                TaiToanBoDuLieu();
+                DatLaiFormHopDong();
+                MessageBox.Show("Đã lưu hợp đồng.", "Hoàn tất");
             }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "Không thể lưu hợp đồng", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        }
+
+        private void btnThemKH_Click(object sender, EventArgs e)
+        {
+            LuuKhachHang(true);
         }
 
         private void btnCapNhatKH_Click(object sender, EventArgs e)
         {
-            string maKH = !string.IsNullOrEmpty(_maKHDangChon) ? _maKHDangChon : txtMaKH.Text.Trim().ToUpperInvariant();
-            if (string.IsNullOrWhiteSpace(maKH))
-            {
-                MessageBox.Show("Vui lòng chọn khách hàng cần cập nhật từ bảng danh sách.", "Chưa chọn bản ghi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            string hoTen = txtHoTen.Text.Trim();
-            string cccd = txtCCCD_MST.Text.Trim();
-            string sdt = txtSoDienThoai.Text.Trim();
-            string email = txtEmail.Text.Trim();
-            string diaChi = txtDiaChiLienHe.Text.Trim();
-            string trangThai = cboTrangThaiKH.SelectedItem != null
-                ? cboTrangThaiKH.SelectedItem.ToString()
-                : "Đang hoạt động";
-
-            if (string.IsNullOrWhiteSpace(hoTen))
-            {
-                MessageBox.Show("Vui lòng nhập Họ tên hoặc Tên đơn vị khách hàng.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                txtHoTen.Focus();
-                return;
-            }
-
-            if (string.IsNullOrWhiteSpace(diaChi))
-            {
-                MessageBox.Show("Vui lòng nhập Địa chỉ liên hệ của khách hàng.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                txtDiaChiLienHe.Focus();
-                return;
-            }
-
-            try
-            {
-                KetNoi db = new KetNoi();
-
-                DataTable dtCu = db.ExecuteQuery(
-                    "SELECT HoTen, CCCD_MST, TrangThai FROM KhachHang WHERE MaKH = @MaKH",
-                    new SqlParameter("@MaKH", maKH));
-                if (dtCu.Rows.Count == 0)
-                {
-                    MessageBox.Show(
-                        string.Format("Không tìm thấy mã khách hàng '{0}' để cập nhật. Vui lòng chọn từ danh sách.", maKH),
-                        "Không tìm thấy bản ghi",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Warning);
-                    return;
-                }
-
-                if (!string.IsNullOrEmpty(cccd))
-                {
-                    object maKHTrung = db.ExecuteScalar(
-                        "SELECT TOP 1 MaKH FROM KhachHang WHERE CCCD_MST = @CCCD AND MaKH <> @MaKH",
-                        new SqlParameter("@CCCD", cccd),
-                        new SqlParameter("@MaKH", maKH));
-                    if (maKHTrung != null && maKHTrung != DBNull.Value)
-                    {
-                        MessageBox.Show(
-                            string.Format("Số CCCD / Mã số thuế '{0}' đã thuộc về khách hàng '{1}'.", cccd, maKHTrung),
-                            "Trùng định danh CCCD / MST",
-                            MessageBoxButtons.OK,
-                            MessageBoxIcon.Warning);
-                        txtCCCD_MST.Focus();
-                        return;
-                    }
-                }
-
-                string duLieuCu = string.Format(
-                    "HoTen={0}; CCCD_MST={1}; TrangThai={2}",
-                    dtCu.Rows[0]["HoTen"],
-                    dtCu.Rows[0]["CCCD_MST"],
-                    dtCu.Rows[0]["TrangThai"]);
-
-                const string sqlUpdate = @"
-                    UPDATE KhachHang
-                    SET HoTen = @HoTen,
-                        CCCD_MST = @CCCD_MST,
-                        DiaChiLienHe = @DiaChiLienHe,
-                        SoDienThoai = @SoDienThoai,
-                        Email = @Email,
-                        TrangThai = @TrangThai
-                    WHERE MaKH = @MaKH";
-
-                db.ExecuteNonQuery(
-                    sqlUpdate,
-                    new SqlParameter("@HoTen", hoTen),
-                    new SqlParameter("@CCCD_MST", string.IsNullOrEmpty(cccd) ? (object)DBNull.Value : cccd),
-                    new SqlParameter("@DiaChiLienHe", diaChi),
-                    new SqlParameter("@SoDienThoai", string.IsNullOrEmpty(sdt) ? (object)DBNull.Value : sdt),
-                    new SqlParameter("@Email", string.IsNullOrEmpty(email) ? (object)DBNull.Value : email),
-                    new SqlParameter("@TrangThai", trangThai),
-                    new SqlParameter("@MaKH", maKH));
-
-                HydroTheme.GhiNhatKyHeThong(
-                    db,
-                    "Cập nhật hồ sơ khách hàng",
-                    "KhachHang",
-                    maKH,
-                    duLieuCu,
-                    string.Format("HoTen={0}; CCCD_MST={1}; TrangThai={2}", hoTen, cccd, trangThai));
-
-                TaiToanBoDuLieu();
-
-                MessageBox.Show(
-                    string.Format("Đã cập nhật hồ sơ khách hàng '{0}' thành công.", maKH),
-                    "Hoàn tất",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(
-                    "Không thể cập nhật khách hàng. Chi tiết lỗi: " + ex.Message,
-                    "Lỗi cơ sở dữ liệu",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
-            }
+            LuuKhachHang(false);
         }
 
         private void btnQuanLyHopDongKH_Click(object sender, EventArgs e)
@@ -1019,6 +897,7 @@ namespace QuanLyTienNuoc.Forms.DanhMuc
         private void btnSinhMaHD_Click(object sender, EventArgs e)
         {
             _maHopDongDangChon = string.Empty;
+            LocLuaChonHopDong(null);
             txtMaHopDong.ReadOnly = false;
             txtMaHopDong.BackColor = Color.White;
             txtMaHopDong.Text = SinhMaHopDongGoiY();
@@ -1043,6 +922,7 @@ namespace QuanLyTienNuoc.Forms.DanhMuc
 
         private void chkCoThanhLy_CheckedChanged(object sender, EventArgs e)
         {
+            if (!_dangKhoiTaoBoLoc && Convert.ToString(cboTrangThaiHD.SelectedItem) != "Đã thanh lý") chkCoThanhLy.Checked = false;
             dtpNgayThanhLy.Enabled = chkCoThanhLy.Checked;
         }
 
@@ -1053,6 +933,7 @@ namespace QuanLyTienNuoc.Forms.DanhMuc
                 return;
             }
 
+            chkCoThanhLy.Checked = Convert.ToString(cboTrangThaiHD.SelectedItem) == "Đã thanh lý";
             if (string.Equals(cboTrangThaiHD.SelectedItem.ToString(), "Đã thanh lý", StringComparison.OrdinalIgnoreCase))
             {
                 chkCoThanhLy.Checked = true;
@@ -1068,250 +949,44 @@ namespace QuanLyTienNuoc.Forms.DanhMuc
             DatLaiFormHopDong(true);
         }
 
-        private void btnKyHopDong_Click(object sender, EventArgs e)
+        private void btnXuatHopDong_Click(object sender, EventArgs e)
         {
-            string maHD = txtMaHopDong.Text.Trim().ToUpperInvariant();
-            string maKH = cboKhachHangHD.SelectedValue != null ? cboKhachHangHD.SelectedValue.ToString() : string.Empty;
-            string maTuyen = cboTuyenNuocHD.SelectedValue != null ? cboTuyenNuocHD.SelectedValue.ToString() : string.Empty;
-            string maLoai = cboLoaiKhachHangHD.SelectedValue != null ? cboLoaiKhachHangHD.SelectedValue.ToString() : string.Empty;
-            string diaChiSD = txtDiaChiSuDung.Text.Trim();
-            int soNhanKhau = Convert.ToInt32(numSoNhanKhau.Value);
-            decimal heSo = numHeSoDinhMuc.Value;
-            DateTime ngayKy = dtpNgayKy.Value.Date;
-            bool coThanhLy = chkCoThanhLy.Checked;
-            DateTime ngayThanhLy = dtpNgayThanhLy.Value.Date;
-            string trangThai = cboTrangThaiHD.SelectedItem != null ? cboTrangThaiHD.SelectedItem.ToString() : "Đang hiệu lực";
-
-            if (!KiemTraDuLieuHopDong(maHD, maKH, maTuyen, maLoai, diaChiSD, ngayKy, coThanhLy, ngayThanhLy))
+            string maHD = _maHopDongDangChon;
+            if (string.IsNullOrWhiteSpace(maHD) && dgvHopDong.CurrentRow != null)
             {
+                maHD = Convert.ToString(dgvHopDong.CurrentRow.Cells["colMaHopDong"].Value);
+            }
+
+            if (string.IsNullOrWhiteSpace(maHD))
+            {
+                MessageBox.Show("Vui lòng chọn một hợp đồng trong danh sách để xuất.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
             try
             {
-                KetNoi db = new KetNoi();
-
-                int tonTai = Convert.ToInt32(db.ExecuteScalar(
-                    "SELECT COUNT(*) FROM HopDong WHERE MaHopDong = @MaHopDong",
-                    new SqlParameter("@MaHopDong", maHD)) ?? 0);
-                if (tonTai > 0)
+                using (var viewer = new QuanLyTienNuoc.Forms.NghiepVu.frmXemBaoCaoCrystal(
+                    QuanLyTienNuoc.Reports.BaoCaoDichVu.TaoReportHopDong(maHD),
+                    "Hợp đồng dịch vụ cấp nước — " + maHD,
+                    "HopDong_" + maHD))
                 {
-                    MessageBox.Show(
-                        string.Format("Mã hợp đồng '{0}' đã tồn tại. Vui lòng nhấn 'Gợi ý' để sinh mã mới hoặc chọn 'Cập nhật hợp đồng'.", maHD),
-                        "Trùng mã hợp đồng",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Warning);
-                    return;
+                    viewer.ShowDialog(this);
                 }
-
-                const string sqlInsert = @"
-                    INSERT INTO HopDong (
-                        MaHopDong, MaKH, MaTuyen, MaLoaiKH, DiaChiSuDung,
-                        SoNhanKhau, HeSoDinhMuc, NgayKy, NgayThanhLy, TrangThai
-                    )
-                    VALUES (
-                        @MaHopDong, @MaKH, @MaTuyen, @MaLoaiKH, @DiaChiSuDung,
-                        @SoNhanKhau, @HeSoDinhMuc, @NgayKy, @NgayThanhLy, @TrangThai
-                    )";
-
-                db.ExecuteNonQuery(
-                    sqlInsert,
-                    new SqlParameter("@MaHopDong", maHD),
-                    new SqlParameter("@MaKH", maKH),
-                    new SqlParameter("@MaTuyen", maTuyen),
-                    new SqlParameter("@MaLoaiKH", maLoai),
-                    new SqlParameter("@DiaChiSuDung", diaChiSD),
-                    new SqlParameter("@SoNhanKhau", soNhanKhau),
-                    new SqlParameter("@HeSoDinhMuc", heSo),
-                    new SqlParameter("@NgayKy", ngayKy),
-                    new SqlParameter("@NgayThanhLy", coThanhLy ? (object)ngayThanhLy : DBNull.Value),
-                    new SqlParameter("@TrangThai", trangThai));
-
-                HydroTheme.GhiNhatKyHeThong(
-                    db,
-                    "Ký hợp đồng cấp nước mới",
-                    "HopDong",
-                    maHD,
-                    null,
-                    string.Format("MaKH={0}; MaTuyen={1}; MaLoaiKH={2}; TrangThai={3}", maKH, maTuyen, maLoai, trangThai));
-
-                TaiToanBoDuLieu();
-                DatLaiFormHopDong(false);
-
-                MessageBox.Show(
-                    string.Format("Đã ký hợp đồng cấp nước '{0}' cho khách hàng '{1}' thành công.", maHD, maKH),
-                    "Hoàn tất",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
-                    "Không thể lưu hợp đồng mới. Chi tiết lỗi: " + ex.Message,
-                    "Lỗi cơ sở dữ liệu",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
+                MessageBox.Show("Không thể xuất hợp đồng: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+        }
+
+        private void btnKyHopDong_Click(object sender, EventArgs e)
+        {
+            LuuHopDong(true);
         }
 
         private void btnCapNhatHD_Click(object sender, EventArgs e)
         {
-            string maHD = !string.IsNullOrEmpty(_maHopDongDangChon) ? _maHopDongDangChon : txtMaHopDong.Text.Trim().ToUpperInvariant();
-            if (string.IsNullOrWhiteSpace(maHD))
-            {
-                MessageBox.Show("Vui lòng chọn hợp đồng cần cập nhật từ bảng danh sách.", "Chưa chọn hợp đồng", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            string maKH = cboKhachHangHD.SelectedValue != null ? cboKhachHangHD.SelectedValue.ToString() : string.Empty;
-            string maTuyen = cboTuyenNuocHD.SelectedValue != null ? cboTuyenNuocHD.SelectedValue.ToString() : string.Empty;
-            string maLoai = cboLoaiKhachHangHD.SelectedValue != null ? cboLoaiKhachHangHD.SelectedValue.ToString() : string.Empty;
-            string diaChiSD = txtDiaChiSuDung.Text.Trim();
-            int soNhanKhau = Convert.ToInt32(numSoNhanKhau.Value);
-            decimal heSo = numHeSoDinhMuc.Value;
-            DateTime ngayKy = dtpNgayKy.Value.Date;
-            bool coThanhLy = chkCoThanhLy.Checked;
-            DateTime ngayThanhLy = dtpNgayThanhLy.Value.Date;
-            string trangThai = cboTrangThaiHD.SelectedItem != null ? cboTrangThaiHD.SelectedItem.ToString() : "Đang hiệu lực";
-
-            if (!KiemTraDuLieuHopDong(maHD, maKH, maTuyen, maLoai, diaChiSD, ngayKy, coThanhLy, ngayThanhLy))
-            {
-                return;
-            }
-
-            try
-            {
-                KetNoi db = new KetNoi();
-
-                DataTable dtCu = db.ExecuteQuery(
-                    "SELECT MaKH, MaTuyen, MaLoaiKH, TrangThai FROM HopDong WHERE MaHopDong = @MaHopDong",
-                    new SqlParameter("@MaHopDong", maHD));
-                if (dtCu.Rows.Count == 0)
-                {
-                    MessageBox.Show(
-                        string.Format("Không tìm thấy hợp đồng '{0}' trong cơ sở dữ liệu.", maHD),
-                        "Không tìm thấy hợp đồng",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Warning);
-                    return;
-                }
-
-                string duLieuCu = string.Format(
-                    "MaKH={0}; MaTuyen={1}; MaLoaiKH={2}; TrangThai={3}",
-                    dtCu.Rows[0]["MaKH"],
-                    dtCu.Rows[0]["MaTuyen"],
-                    dtCu.Rows[0]["MaLoaiKH"],
-                    dtCu.Rows[0]["TrangThai"]);
-
-                const string sqlUpdate = @"
-                    UPDATE HopDong
-                    SET MaKH = @MaKH,
-                        MaTuyen = @MaTuyen,
-                        MaLoaiKH = @MaLoaiKH,
-                        DiaChiSuDung = @DiaChiSuDung,
-                        SoNhanKhau = @SoNhanKhau,
-                        HeSoDinhMuc = @HeSoDinhMuc,
-                        NgayKy = @NgayKy,
-                        NgayThanhLy = @NgayThanhLy,
-                        TrangThai = @TrangThai
-                    WHERE MaHopDong = @MaHopDong";
-
-                db.ExecuteNonQuery(
-                    sqlUpdate,
-                    new SqlParameter("@MaKH", maKH),
-                    new SqlParameter("@MaTuyen", maTuyen),
-                    new SqlParameter("@MaLoaiKH", maLoai),
-                    new SqlParameter("@DiaChiSuDung", diaChiSD),
-                    new SqlParameter("@SoNhanKhau", soNhanKhau),
-                    new SqlParameter("@HeSoDinhMuc", heSo),
-                    new SqlParameter("@NgayKy", ngayKy),
-                    new SqlParameter("@NgayThanhLy", coThanhLy ? (object)ngayThanhLy : DBNull.Value),
-                    new SqlParameter("@TrangThai", trangThai),
-                    new SqlParameter("@MaHopDong", maHD));
-
-                HydroTheme.GhiNhatKyHeThong(
-                    db,
-                    "Cập nhật hợp đồng cấp nước",
-                    "HopDong",
-                    maHD,
-                    duLieuCu,
-                    string.Format("MaKH={0}; MaTuyen={1}; MaLoaiKH={2}; TrangThai={3}", maKH, maTuyen, maLoai, trangThai));
-
-                TaiToanBoDuLieu();
-
-                MessageBox.Show(
-                    string.Format("Đã cập nhật hợp đồng '{0}' thành công.", maHD),
-                    "Hoàn tất",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(
-                    "Không thể cập nhật hợp đồng. Chi tiết lỗi: " + ex.Message,
-                    "Lỗi cơ sở dữ liệu",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
-            }
-        }
-
-        private bool KiemTraDuLieuHopDong(
-            string maHD,
-            string maKH,
-            string maTuyen,
-            string maLoai,
-            string diaChiSD,
-            DateTime ngayKy,
-            bool coThanhLy,
-            DateTime ngayThanhLy)
-        {
-            if (string.IsNullOrWhiteSpace(maHD))
-            {
-                MessageBox.Show("Vui lòng nhập Mã hợp đồng cấp nước.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                txtMaHopDong.Focus();
-                return false;
-            }
-
-            if (string.IsNullOrWhiteSpace(maKH))
-            {
-                MessageBox.Show("Vui lòng chọn Chủ hộ / Khách hàng ký hợp đồng.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                cboKhachHangHD.Focus();
-                return false;
-            }
-
-            if (string.IsNullOrWhiteSpace(maTuyen))
-            {
-                MessageBox.Show("Vui lòng chọn Tuyến cấp nước.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                cboTuyenNuocHD.Focus();
-                return false;
-            }
-
-            if (string.IsNullOrWhiteSpace(maLoai))
-            {
-                MessageBox.Show("Vui lòng chọn Đối tượng giá (Loại khách hàng).", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                cboLoaiKhachHangHD.Focus();
-                return false;
-            }
-
-            if (string.IsNullOrWhiteSpace(diaChiSD))
-            {
-                MessageBox.Show("Vui lòng nhập Địa chỉ lắp đặt sử dụng nước.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                txtDiaChiSuDung.Focus();
-                return false;
-            }
-
-            if (coThanhLy && ngayThanhLy.Date < ngayKy.Date)
-            {
-                MessageBox.Show(
-                    "Ngày thanh lý hợp đồng phải lớn hơn hoặc bằng ngày ký hợp đồng.",
-                    "Dữ liệu ngày không hợp lệ",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-                dtpNgayThanhLy.Focus();
-                return false;
-            }
-
-            return true;
+            LuuHopDong(false);
         }
 
         private void dgvHopDong_CellClick(object sender, DataGridViewCellEventArgs e)
@@ -1330,6 +1005,7 @@ namespace QuanLyTienNuoc.Forms.DanhMuc
             _dangKhoiTaoBoLoc = true;
             try
             {
+                LocLuaChonHopDong(drv);
                 _maHopDongDangChon = Convert.ToString(drv["MaHopDong"]);
                 txtMaHopDong.Text = _maHopDongDangChon;
                 txtMaHopDong.ReadOnly = true;
@@ -1358,6 +1034,8 @@ namespace QuanLyTienNuoc.Forms.DanhMuc
                     numSoNhanKhau.Value = soNK;
                 }
 
+                var kind = cboLoaiKhachHangHD.SelectedItem as DataRowView;
+                numSoNhanKhau.Enabled = numHeSoDinhMuc.Enabled = CanEdit && kind != null && Convert.ToBoolean(kind["LaLuyTien"]);
                 decimal heSo = Convert.ToDecimal(drv["HeSoDinhMuc"]);
                 if (heSo >= numHeSoDinhMuc.Minimum && heSo <= numHeSoDinhMuc.Maximum)
                 {

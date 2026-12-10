@@ -34,6 +34,8 @@ namespace QuanLyTienNuoc.Reports
     {
         public string MaBaoCao { get; set; }
         public string TieuDe { get; set; }
+        public string SoKyHieu { get; set; }
+        public string DiaDanhNgay { get; set; }
         public string TepRpt { get; set; }
         public string TenBangTrongRpt { get; set; }
         public DataTable BangHienThi { get; set; }
@@ -49,7 +51,14 @@ namespace QuanLyTienNuoc.Reports
 
     internal static class BaoCaoDichVu
     {
-        private const string TenDonVi = "CÔNG TY CẤP NƯỚC SẠCH — HỆ THỐNG QUẢN LÝ THU TIỀN NƯỚC";
+        private const string TenDonVi = "CÔNG TY CẤP NƯỚC SẠCH";
+
+        public static string DinhDangNgayNghiDinh30(DateTime dt)
+        {
+            string ngay = dt.Day < 10 ? "0" + dt.Day : dt.Day.ToString();
+            string thang = dt.Month <= 2 ? "0" + dt.Month : dt.Month.ToString();
+            return string.Format("Hà Nội, ngày {0} tháng {1} năm {2}", ngay, thang, dt.Year);
+        }
 
         private static readonly LoaiBaoCaoTacNhan[] DanhMucBaoCao = new[]
         {
@@ -194,7 +203,7 @@ namespace QuanLyTienNuoc.Reports
             string phamViLine = chiTuyenPhuTrach
                 ? string.Format("Phạm vi: Tuyến phụ trách ({0})  |  Tuyến lọc: {1}", maNV, string.IsNullOrEmpty(tenTuyenLoc) ? "Tất cả" : tenTuyenLoc)
                 : string.Format("Phạm vi: {0}", string.IsNullOrEmpty(tenTuyenLoc) ? "Toàn công ty" : tenTuyenLoc);
-            string chuKyTrai = "NGƯỜI LẬP BIỂU\n(Ký, ghi rõ họ tên)\n\n\n" + hoTenLap;
+            string chuKyTrai = hoTenLap;
 
             KetNoi db = new KetNoi();
             string maTuyen = string.IsNullOrWhiteSpace(maTuyenLoc) ? string.Empty : maTuyenLoc.Trim();
@@ -309,18 +318,24 @@ namespace QuanLyTienNuoc.Reports
             return new KetQuaBaoCao
             {
                 MaBaoCao = loai.MaBaoCao,
-                TieuDe = theoTuyen ? "BÁO CÁO DOANH THU & SẢN LƯỢNG THEO TUYẾN" : "BÁO CÁO DOANH THU & SẢN LƯỢNG THEO ĐỐI TƯỢNG",
+                TieuDe = "BÁO CÁO",
+                SoKyHieu = string.Format("Số: {0:00}{1}/BC-CNS", thang, nam % 100),
+                DiaDanhNgay = DinhDangNgayNghiDinh30(DateTime.Now),
                 TepRpt = loai.TepRpt,
                 TenBangTrongRpt = loai.TenBangTrongRpt,
                 BangHienThi = dtGrid,
                 BangCrystal = dtRpt,
-                KyBaoCao = string.Format("Kỳ hóa đơn: Tháng {0:00}/{1}  |  Ngày xuất: {2:dd/MM/yyyy HH:mm}", thang, nam, DateTime.Now),
+                KyBaoCao = string.Format(
+                    theoTuyen
+                        ? "Về tình hình doanh thu và sản lượng nước theo tuyến kỳ tháng {0:00}/{1}"
+                        : "Về tình hình doanh thu và sản lượng nước theo đối tượng kỳ tháng {0:00}/{1}",
+                    thang, nam),
                 PhamVi = phamVi,
                 NguoiLap = nguoiLap,
                 TongKet = string.Format("TỔNG CỘNG: {0} hóa đơn  |  Sản lượng: {1}  |  Phát hành: {2}  |  Đã thu: {3} ({4:0.#}%)  |  Còn nợ: {5}",
                     HydroTheme.FormatNumber(tongHD), HydroTheme.FormatM3(tongM3), HydroTheme.FormatVnd(tongTien), HydroTheme.FormatVnd(tongThu), tyLe, HydroTheme.FormatVnd(tongNo)),
                 ChuKyTrai = chuKyTrai,
-                ChuKyPhai = "BAN LÃNH ĐẠO / KẾ TOÁN TRƯỞNG\n(Ký, duyệt và đóng dấu)",
+                ChuKyPhai = "GIÁM ĐỐC",
                 TenTepGoiY = string.Format("BaoCao_{0}_{1}{2:00}", loai.MaBaoCao, nam, thang)
             };
         }
@@ -391,18 +406,20 @@ namespace QuanLyTienNuoc.Reports
             return new KetQuaBaoCao
             {
                 MaBaoCao = loai.MaBaoCao,
-                TieuDe = "BÁO CÁO CÔNG NỢ QUÁ HẠN THANH TOÁN",
+                TieuDe = "BÁO CÁO",
+                SoKyHieu = string.Format("Số: {0:ddMM}/BC-CNQH", DateTime.Now),
+                DiaDanhNgay = DinhDangNgayNghiDinh30(DateTime.Now),
                 TepRpt = loai.TepRpt,
                 TenBangTrongRpt = loai.TenBangTrongRpt,
                 BangHienThi = dtGrid,
                 BangCrystal = dtRpt,
-                KyBaoCao = string.Format("Tính đến ngày: {0:dd/MM/yyyy HH:mm}", DateTime.Now),
+                KyBaoCao = string.Format("Về tình hình công nợ quá hạn thanh toán tính đến ngày {0:dd/MM/yyyy}", DateTime.Now),
                 PhamVi = phamVi,
                 NguoiLap = nguoiLap,
                 TongKet = string.Format("TỔNG CỘNG: {0} hóa đơn quá hạn  |  Tổng dư nợ cần thu hồi: {1}",
                     HydroTheme.FormatNumber(dtRaw.Rows.Count), HydroTheme.FormatVnd(tongNo)),
                 ChuKyTrai = chuKyTrai,
-                ChuKyPhai = "KẾ TOÁN TRƯỞNG / BAN LÃNH ĐẠO\n(Ký, ghi rõ họ tên)",
+                ChuKyPhai = "KẾ TOÁN TRƯỞNG",
                 TenTepGoiY = string.Format("BaoCao_NoQuaHan_{0:yyyyMMdd}", DateTime.Now)
             };
         }
@@ -489,18 +506,20 @@ namespace QuanLyTienNuoc.Reports
             return new KetQuaBaoCao
             {
                 MaBaoCao = loai.MaBaoCao,
-                TieuDe = "BẢNG KÊ HÓA ĐƠN & CÔNG NỢ THEO KỲ",
+                TieuDe = "BẢNG KÊ",
+                SoKyHieu = string.Format("Số: {0:00}{1}/BK-HĐ", thang, nam % 100),
+                DiaDanhNgay = DinhDangNgayNghiDinh30(DateTime.Now),
                 TepRpt = loai.TepRpt,
                 TenBangTrongRpt = loai.TenBangTrongRpt,
                 BangHienThi = dtGrid,
                 BangCrystal = dtRpt,
-                KyBaoCao = string.Format("Kỳ hóa đơn: Tháng {0:00}/{1}  |  Ngày xuất: {2:dd/MM/yyyy HH:mm}", thang, nam, DateTime.Now),
+                KyBaoCao = string.Format("Hóa đơn và công nợ tiền nước kỳ tháng {0:00}/{1}", thang, nam),
                 PhamVi = phamVi,
                 NguoiLap = nguoiLap,
                 TongKet = string.Format("TỔNG HỢP (HĐ phát hành): {0}/{1} hóa đơn  |  Sản lượng: {2}  |  Phát hành: {3}  |  Đã thu: {4}  |  Còn nợ: {5}",
                     HydroTheme.FormatNumber(soHieuLuc), HydroTheme.FormatNumber(dtRaw.Rows.Count), HydroTheme.FormatM3(tongM3), HydroTheme.FormatVnd(tongTien), HydroTheme.FormatVnd(tongThu), HydroTheme.FormatVnd(tongNo)),
                 ChuKyTrai = chuKyTrai,
-                ChuKyPhai = "KẾ TOÁN TRƯỞNG\n(Ký, ghi rõ họ tên)",
+                ChuKyPhai = "KẾ TOÁN TRƯỞNG",
                 TenTepGoiY = string.Format("BangKe_HoaDon_{0}{1:00}", nam, thang)
             };
         }
@@ -580,18 +599,20 @@ namespace QuanLyTienNuoc.Reports
             return new KetQuaBaoCao
             {
                 MaBaoCao = loai.MaBaoCao,
-                TieuDe = "BẢNG KÊ PHIẾU THU TIỀN NƯỚC TRONG THÁNG",
+                TieuDe = "BẢNG KÊ",
+                SoKyHieu = string.Format("Số: {0:00}{1}/BK-PT", thang, nam % 100),
+                DiaDanhNgay = DinhDangNgayNghiDinh30(DateTime.Now),
                 TepRpt = loai.TepRpt,
                 TenBangTrongRpt = loai.TenBangTrongRpt,
                 BangHienThi = dtGrid,
                 BangCrystal = dtRpt,
-                KyBaoCao = string.Format("Tháng thu ngân: {0:00}/{1}  |  Ngày xuất: {2:dd/MM/yyyy HH:mm}", thang, nam, DateTime.Now),
+                KyBaoCao = string.Format("Phiếu thu tiền nước thực thu trong tháng {0:00}/{1}", thang, nam),
                 PhamVi = phamVi,
                 NguoiLap = nguoiLap,
                 TongKet = string.Format("TỔNG THỰC THU: {0} phiếu  |  Tiền mặt: {1}  |  Chuyển khoản / VietQR: {2}  |  Tổng cộng: {3}",
                     HydroTheme.FormatNumber(dtRaw.Rows.Count), HydroTheme.FormatVnd(tienMat), HydroTheme.FormatVnd(chuyenKhoan), HydroTheme.FormatVnd(tongThu)),
                 ChuKyTrai = chuKyTrai,
-                ChuKyPhai = "THỦ QUỸ / KẾ TOÁN TRƯỞNG\n(Ký, ghi rõ họ tên)",
+                ChuKyPhai = "KẾ TOÁN TRƯỞNG",
                 TenTepGoiY = string.Format("BangKe_PhieuThu_{0}{1:00}", nam, thang)
             };
         }
@@ -673,18 +694,20 @@ namespace QuanLyTienNuoc.Reports
             return new KetQuaBaoCao
             {
                 MaBaoCao = loai.MaBaoCao,
-                TieuDe = "BẢNG KÊ CHỈ SỐ ĐỒNG HỒ & SẢN LƯỢNG TIÊU THỤ",
+                TieuDe = "BẢNG KÊ",
+                SoKyHieu = string.Format("Số: {0:00}{1}/BK-CSN", thang, nam % 100),
+                DiaDanhNgay = DinhDangNgayNghiDinh30(DateTime.Now),
                 TepRpt = loai.TepRpt,
                 TenBangTrongRpt = loai.TenBangTrongRpt,
                 BangHienThi = dtGrid,
                 BangCrystal = dtRpt,
-                KyBaoCao = string.Format("Kỳ ghi chỉ số: Tháng {0:00}/{1}  |  Ngày xuất: {2:dd/MM/yyyy HH:mm}", thang, nam, DateTime.Now),
+                KyBaoCao = string.Format("Chỉ số đồng hồ và sản lượng nước tiêu thụ kỳ tháng {0:00}/{1}", thang, nam),
                 PhamVi = phamVi,
                 NguoiLap = nguoiLap,
                 TongKet = string.Format("TỔNG HỢP: {0} đồng hồ đã ghi ({1} đã chốt/lập HĐ)  |  Tổng sản lượng ghi nhận: {2}",
                     HydroTheme.FormatNumber(dtRaw.Rows.Count), HydroTheme.FormatNumber(soDaChot), HydroTheme.FormatM3(tongM3)),
                 ChuKyTrai = chuKyTrai,
-                ChuKyPhai = "TRƯỞNG PHÒNG KINH DOANH\n(Ký, ghi rõ họ tên)",
+                ChuKyPhai = "TRƯỞNG PHÒNG KINH DOANH",
                 TenTepGoiY = string.Format("BaoCao_ChiSo_{0}{1:00}", nam, thang)
             };
         }
@@ -766,18 +789,20 @@ namespace QuanLyTienNuoc.Reports
             return new KetQuaBaoCao
             {
                 MaBaoCao = loai.MaBaoCao,
-                TieuDe = "DANH SÁCH ĐỒNG HỒ NƯỚC & LỊCH KIỂM ĐỊNH",
+                TieuDe = "DANH SÁCH",
+                SoKyHieu = string.Format("Số: {0:ddMM}/DS-ĐHN", DateTime.Now),
+                DiaDanhNgay = DinhDangNgayNghiDinh30(DateTime.Now),
                 TepRpt = loai.TepRpt,
                 TenBangTrongRpt = loai.TenBangTrongRpt,
                 BangHienThi = dtGrid,
                 BangCrystal = dtRpt,
-                KyBaoCao = string.Format("Trích xuất ngày: {0:dd/MM/yyyy HH:mm}", DateTime.Now),
+                KyBaoCao = string.Format("Đồng hồ đo nước và thời hạn kiểm định định kỳ (tính đến {0:dd/MM/yyyy})", DateTime.Now),
                 PhamVi = phamVi,
                 NguoiLap = nguoiLap,
                 TongKet = string.Format("TỔNG HỢP: {0} đồng hồ ({1} đang hoạt động)  |  Sắp đến/quá hạn kiểm định (≤ 90 ngày): {2} đồng hồ",
                     HydroTheme.FormatNumber(dtRaw.Rows.Count), HydroTheme.FormatNumber(hoatDong), HydroTheme.FormatNumber(sapHetHan)),
                 ChuKyTrai = chuKyTrai,
-                ChuKyPhai = "TRƯỞNG PHÒNG KINH DOANH\n(Ký, ghi rõ họ tên)",
+                ChuKyPhai = "TRƯỞNG PHÒNG KINH DOANH",
                 TenTepGoiY = string.Format("DanhSach_DongHo_KiemDinh_{0:yyyyMMdd}", DateTime.Now)
             };
         }
@@ -840,17 +865,19 @@ namespace QuanLyTienNuoc.Reports
             return new KetQuaBaoCao
             {
                 MaBaoCao = loai.MaBaoCao,
-                TieuDe = "BÁO CÁO NHẬT KÝ KIỂM TOÁN HỆ THỐNG",
+                TieuDe = "BÁO CÁO",
+                SoKyHieu = string.Format("Số: {0:00}{1}/BC-NKHT", thang, nam % 100),
+                DiaDanhNgay = DinhDangNgayNghiDinh30(DateTime.Now),
                 TepRpt = loai.TepRpt,
                 TenBangTrongRpt = loai.TenBangTrongRpt,
                 BangHienThi = dtGrid,
                 BangCrystal = dtRpt,
-                KyBaoCao = string.Format("Kỳ kiểm toán: Tháng {0:00}/{1}  |  Ngày xuất: {2:dd/MM/yyyy HH:mm}", thang, nam, DateTime.Now),
+                KyBaoCao = string.Format("Về nhật ký kiểm toán và an toàn vận hành hệ thống tháng {0:00}/{1}", thang, nam),
                 PhamVi = phamVi,
                 NguoiLap = nguoiLap,
                 TongKet = string.Format("TỔNG CỘNG: {0} bản ghi kiểm toán hệ thống (dữ liệu bất biến)", HydroTheme.FormatNumber(dtRaw.Rows.Count)),
                 ChuKyTrai = chuKyTrai,
-                ChuKyPhai = "QUẢN TRỊ VIÊN HỆ THỐNG\n(Ký, xác nhận)",
+                ChuKyPhai = "QUẢN TRỊ VIÊN HỆ THỐNG",
                 TenTepGoiY = string.Format("NhatKy_HeThong_{0}{1:00}", nam, thang)
             };
         }
@@ -919,18 +946,20 @@ namespace QuanLyTienNuoc.Reports
             return new KetQuaBaoCao
             {
                 MaBaoCao = loai.MaBaoCao,
-                TieuDe = "BÁO CÁO TÌNH HÌNH XỬ LÝ YÊU CẦU HỖ TRỢ",
+                TieuDe = "BÁO CÁO",
+                SoKyHieu = string.Format("Số: {0:00}{1}/BC-HTKT", thang, nam % 100),
+                DiaDanhNgay = DinhDangNgayNghiDinh30(DateTime.Now),
                 TepRpt = loai.TepRpt,
                 TenBangTrongRpt = loai.TenBangTrongRpt,
                 BangHienThi = dtGrid,
                 BangCrystal = dtRpt,
-                KyBaoCao = string.Format("Tháng {0:00}/{1}  |  Ngày xuất: {2:dd/MM/yyyy HH:mm}", thang, nam, DateTime.Now),
+                KyBaoCao = string.Format("Về tình hình tiếp nhận và xử lý yêu cầu hỗ trợ tháng {0:00}/{1}", thang, nam),
                 PhamVi = phamVi,
                 NguoiLap = nguoiLap,
                 TongKet = string.Format("TỔNG HỢP: {0} yêu cầu  |  Đã hoàn thành: {1}  |  Chờ/Đang xử lý: {2}",
                     HydroTheme.FormatNumber(dtRaw.Rows.Count), HydroTheme.FormatNumber(daXong), HydroTheme.FormatNumber(choXuLy)),
                 ChuKyTrai = chuKyTrai,
-                ChuKyPhai = "QUẢN TRỊ VIÊN HỆ THỐNG\n(Ký, xác nhận)",
+                ChuKyPhai = "QUẢN TRỊ VIÊN HỆ THỐNG",
                 TenTepGoiY = string.Format("BaoCao_TicketHoTro_{0}{1:00}", nam, thang)
             };
         }
@@ -952,6 +981,8 @@ namespace QuanLyTienNuoc.Reports
             doc.Load(rptPath);
             doc.SetDataSource(ds);
             doc.SetParameterValue("pDonVi", TenDonVi);
+            doc.SetParameterValue("pSoKyHieu", string.IsNullOrWhiteSpace(data.SoKyHieu) ? "Số: 01/BC-CNS" : data.SoKyHieu);
+            doc.SetParameterValue("pDiaDanhNgay", string.IsNullOrWhiteSpace(data.DiaDanhNgay) ? DinhDangNgayNghiDinh30(DateTime.Now) : data.DiaDanhNgay);
             doc.SetParameterValue("pTieuDe", data.TieuDe);
             doc.SetParameterValue("pKyBaoCao", data.KyBaoCao);
             doc.SetParameterValue("pPhamVi", data.PhamVi);
@@ -962,33 +993,84 @@ namespace QuanLyTienNuoc.Reports
             return doc;
         }
 
+        public static string DocSoTienBangChu(decimal soTien)
+        {
+            if (soTien < 0m || soTien != decimal.Truncate(soTien))
+                throw new InvalidOperationException("Số tiền đọc bằng chữ phải là số đồng nguyên không âm.");
+            long n = checked((long)soTien);
+            if (n == 0) return "Không đồng.";
+            string[] chuSo = { "không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín" };
+            string[] hang = { "", "nghìn", "triệu", "tỷ", "nghìn tỷ", "triệu tỷ" };
+            var nhom = new List<int>();
+            for (long t = n; t > 0; t /= 1000) nhom.Add((int)(t % 1000));
+            var words = new List<string>();
+            for (int i = nhom.Count - 1; i >= 0; i--)
+            {
+                int b = nhom[i];
+                if (b == 0) continue;
+                bool full = i < nhom.Count - 1;
+                int tram = b / 100, chuc = (b / 10) % 10, dv = b % 10;
+                if (tram > 0 || full) words.Add(chuSo[tram] + " trăm");
+                if (chuc > 1)
+                {
+                    words.Add(chuSo[chuc] + " mươi");
+                    if (dv == 1) words.Add("mốt"); else if (dv == 5) words.Add("lăm"); else if (dv > 0) words.Add(chuSo[dv]);
+                }
+                else if (chuc == 1)
+                {
+                    words.Add("mười");
+                    if (dv == 5) words.Add("lăm"); else if (dv > 0) words.Add(chuSo[dv]);
+                }
+                else if (dv > 0)
+                {
+                    if (tram > 0 || full) words.Add("linh");
+                    words.Add(chuSo[dv]);
+                }
+                if (hang[i].Length > 0) words.Add(hang[i]);
+            }
+            string text = string.Join(" ", words) + (n >= 1000 && n % 1000 == 0 ? " đồng chẵn." : " đồng.");
+            return char.ToUpper(text[0]) + text.Substring(1);
+        }
+
         public static ReportDocument TaoReportGiayBao(string maHoaDon)
         {
-            KetNoi db = new KetNoi();
-            DataTable dtBill = db.ExecuteQuery(@"
-                SELECT hd.*, k.HoTen, h.DiaChiSuDung
+            return TaoChungTuHoaDon(maHoaDon, false, null);
+        }
+
+        public static ReportDocument TaoReportHoaDon(string maHoaDon, GiaoDichNghiepVu tx = null)
+        {
+            return TaoChungTuHoaDon(maHoaDon, true, tx);
+        }
+
+        private static ReportDocument TaoChungTuHoaDon(string maHoaDon, bool laHoaDonGTGT, GiaoDichNghiepVu tx)
+        {
+            const string sqlBill = @"
+                SELECT hd.*, k.HoTen, k.CCCD_MST, h.DiaChiSuDung, l.TenLoaiKH
                 FROM HoaDon hd
                 INNER JOIN KhachHang k ON k.MaKH = hd.MaKH
                 INNER JOIN HopDong h ON h.MaHopDong = hd.MaHopDong
-                WHERE hd.MaHoaDon = @Id",
-                new SqlParameter("@Id", maHoaDon));
+                INNER JOIN LoaiKhachHang l ON l.MaLoaiKH = h.MaLoaiKH
+                WHERE hd.MaHoaDon = @p0";
+            const string sqlLines = "SELECT BacThu, TenBac, SoM3Tinh, DonGiaApDung, ThanhTien FROM ChiTietHoaDon WHERE MaHoaDon = @p0 ORDER BY BacThu ASC";
 
+            KetNoi db = tx == null ? new KetNoi() : null;
+            DataTable dtBill = tx != null ? tx.Query(sqlBill, maHoaDon) : db.ExecuteQuery(sqlBill, new SqlParameter("@p0", maHoaDon));
             if (dtBill.Rows.Count == 0)
-            {
                 throw new InvalidOperationException("Không tìm thấy hóa đơn.");
-            }
 
             DataRow b = dtBill.Rows[0];
             string trangThai = Convert.ToString(b["TrangThai"]);
-            if (trangThai == "Đã hủy")
+            if (laHoaDonGTGT)
+            {
+                if (trangThai == "Nháp" || trangThai == "Đã hủy")
+                    throw new InvalidOperationException("Chỉ xuất Hóa đơn GTGT cho hóa đơn đã phát hành và chưa bị hủy.");
+            }
+            else if (trangThai == "Đã hủy")
             {
                 throw new InvalidOperationException("Không in giấy báo cho hóa đơn đã hủy.");
             }
 
-            DataTable dtLines = db.ExecuteQuery(
-                "SELECT BacThu, TenBac, SoM3Tinh, DonGiaApDung, ThanhTien FROM ChiTietHoaDon WHERE MaHoaDon = @Id ORDER BY BacThu ASC",
-                new SqlParameter("@Id", maHoaDon));
-
+            DataTable dtLines = tx != null ? tx.Query(sqlLines, maHoaDon) : db.ExecuteQuery(sqlLines, new SqlParameter("@p0", maHoaDon));
             DataTable dtRpt = new DataTable("ChiTietBacThang");
             dtRpt.Columns.Add("BacThu", typeof(string));
             dtRpt.Columns.Add("TenBac", typeof(string));
@@ -1007,9 +1089,7 @@ namespace QuanLyTienNuoc.Reports
             }
 
             if (dtRpt.Rows.Count == 0)
-            {
                 dtRpt.Rows.Add("1", "Không phát sinh sản lượng tiêu thụ", "0 m³", "0 ₫", "0 ₫");
-            }
 
             DataSet ds = new DataSet("GiayBaoDS");
             ds.Tables.Add(dtRpt);
@@ -1022,26 +1102,145 @@ namespace QuanLyTienNuoc.Reports
             decimal conNo = Math.Max(0m, tongTien - daThu);
 
             string hoTenLap = !string.IsNullOrWhiteSpace(PhienDangNhap.HoTen) ? PhienDangNhap.HoTen : "Kế toán viên";
+            string maHDText = Convert.ToString(b["MaHoaDon"]);
+            string mst = Convert.ToString(b["CCCD_MST"]).Trim();
+            DateTime ngayChungTu = laHoaDonGTGT && b["NgayPhatHanh"] != DBNull.Value
+                ? Convert.ToDateTime(b["NgayPhatHanh"])
+                : DateTime.Now;
 
             ReportDocument doc = new ReportDocument();
             doc.Load(TimDuongDanRpt("GiayBaoTienNuoc.rpt"));
+            if (laHoaDonGTGT)
+            {
+                ((TextObject)doc.ReportDefinition.ReportObjects["Text4"]).Text = "HÓA ĐƠN GIÁ TRỊ GIA TĂNG (TIỀN NƯỚC)";
+                ((TextObject)doc.ReportDefinition.ReportObjects["Text12"]).Text = "Số tiền viết bằng chữ: " + DocSoTienBangChu(tongTien);
+            }
             doc.SetDataSource(ds);
             doc.SetParameterValue("pDonVi", TenDonVi);
-            doc.SetParameterValue("pMaHoaDon", "Mã hóa đơn: " + Convert.ToString(b["MaHoaDon"]));
-            doc.SetParameterValue("pKyThu", string.Format("Kỳ thu: Tháng {0:00}/{1}", b["KyThang"], b["KyNam"]));
-            doc.SetParameterValue("pTrangThai", trangThai == "Nháp" ? "NHÁP (CHƯA PHÁT HÀNH)" : trangThai.ToUpperInvariant());
-            doc.SetParameterValue("pKhachHang", "Khách hàng: " + Convert.ToString(b["HoTen"]));
-            doc.SetParameterValue("pDiaChi", "Địa chỉ sử dụng: " + Convert.ToString(b["DiaChiSuDung"]));
-            doc.SetParameterValue("pMaHopDong", "Hợp đồng: " + Convert.ToString(b["MaHopDong"]));
-            doc.SetParameterValue("pSanLuong", "Tổng sản lượng: " + HydroTheme.FormatM3(Convert.ToInt64(b["TongSanLuongM3"])));
-            doc.SetParameterValue("pHanThanhToan", "Hạn thanh toán: " + Convert.ToDateTime(b["HanThanhToan"]).ToString("dd/MM/yyyy"));
-            doc.SetParameterValue("pTienNuoc", "Tiền nước trước thuế:   " + HydroTheme.FormatVnd(tienNuoc));
-            doc.SetParameterValue("pTienVAT", string.Format("Thuế GTGT ({0:0.##}%):   {1}", b["TyLeVATApDung"], HydroTheme.FormatVnd(tienVAT)));
-            doc.SetParameterValue("pTienBVMT", string.Format("Phí BVMT ({0:0.##}%):   {1}", b["TyLePhiBVMTApDung"], HydroTheme.FormatVnd(tienBVMT)));
-            doc.SetParameterValue("pTongThanhToan", "TỔNG THANH TOÁN:   " + HydroTheme.FormatVnd(tongTien));
-            doc.SetParameterValue("pDaThu", "Số tiền đã thu:   " + HydroTheme.FormatVnd(daThu));
-            doc.SetParameterValue("pConPhaiThu", "CÒN PHẢI THU:   " + HydroTheme.FormatVnd(conNo));
-            doc.SetParameterValue("pNguoiLap", "NGƯỜI LẬP GIẤY BÁO\n(Ký, ghi rõ họ tên)\n\n" + hoTenLap);
+            doc.SetParameterValue("pSoKyHieu", "Số: " + maHDText + (laHoaDonGTGT ? "/HĐ-GTGT" : "/GBTN"));
+            doc.SetParameterValue("pDiaDanhNgay", DinhDangNgayNghiDinh30(ngayChungTu));
+            doc.SetParameterValue("pMaHoaDon", "Mã hóa đơn: " + maHDText);
+            doc.SetParameterValue("pKyThu", string.Format("Kỳ thu tiền nước: Tháng {0:00} năm {1}", b["KyThang"], b["KyNam"]));
+            doc.SetParameterValue("pTrangThai", "Trạng thái: " + (trangThai == "Nháp" ? "Nháp (Chưa phát hành)" : trangThai));
+            doc.SetParameterValue("pKhachHang", laHoaDonGTGT
+                ? "Khách hàng: " + Convert.ToString(b["HoTen"]) + " (" + Convert.ToString(b["MaKH"]) + ")" + (mst.Length == 0 ? "" : "  |  CCCD/MST: " + mst)
+                : "Họ và tên khách hàng: " + Convert.ToString(b["HoTen"]));
+            doc.SetParameterValue("pDiaChi", "Địa chỉ sử dụng nước: " + Convert.ToString(b["DiaChiSuDung"]));
+            doc.SetParameterValue("pMaHopDong", laHoaDonGTGT
+                ? "Số hợp đồng: " + Convert.ToString(b["MaHopDong"]) + "  |  Đối tượng: " + Convert.ToString(b["TenLoaiKH"])
+                : "Số hợp đồng cấp nước: " + Convert.ToString(b["MaHopDong"]));
+            doc.SetParameterValue("pSanLuong", "Tổng sản lượng tiêu thụ: " + HydroTheme.FormatM3(Convert.ToInt64(b["TongSanLuongM3"])));
+            doc.SetParameterValue("pHanThanhToan", "Thời hạn thanh toán: Trước ngày " + Convert.ToDateTime(b["HanThanhToan"]).ToString("dd/MM/yyyy"));
+            doc.SetParameterValue("pTienNuoc", "1. Tiền nước trước thuế:   " + HydroTheme.FormatVnd(tienNuoc));
+            doc.SetParameterValue("pTienVAT", string.Format("2. Thuế GTGT ({0:0.##}%):   {1}", b["TyLeVATApDung"], HydroTheme.FormatVnd(tienVAT)));
+            doc.SetParameterValue("pTienBVMT", string.Format("3. Phí bảo vệ môi trường ({0:0.##}%):   {1}", b["TyLePhiBVMTApDung"], HydroTheme.FormatVnd(tienBVMT)));
+            doc.SetParameterValue("pTongThanhToan", "TỔNG CỘNG TIỀN THANH TOÁN:   " + HydroTheme.FormatVnd(tongTien));
+            doc.SetParameterValue("pDaThu", "Số tiền đã thanh toán:   " + HydroTheme.FormatVnd(daThu));
+            doc.SetParameterValue("pConPhaiThu", "SỐ TIỀN CÒN PHẢI THU:   " + HydroTheme.FormatVnd(conNo));
+            doc.SetParameterValue("pNguoiLap", hoTenLap);
+            return doc;
+        }
+
+        public static ReportDocument TaoReportHopDong(string maHopDong, GiaoDichNghiepVu tx = null)
+        {
+            if (string.IsNullOrWhiteSpace(maHopDong))
+                throw new InvalidOperationException("Vui lòng chọn hợp đồng cần xuất.");
+
+            const string sql = @"
+                SELECT h.MaHopDong, h.MaKH, h.MaLoaiKH, h.DiaChiSuDung, h.SoNhanKhau, h.HeSoDinhMuc,
+                       h.NgayKy, h.NgayThanhLy, h.TrangThai,
+                       k.HoTen, k.CCCD_MST, k.SoDienThoai, k.DiaChiLienHe,
+                       t.MaTuyen, t.TenTuyen, t.MaNVPhuTrach,
+                       l.TenLoaiKH,
+                       dh.MaDongHo, dh.SoSeri, dh.ChiSoBanDau, dh.NgayLapDat
+                FROM HopDong h
+                INNER JOIN KhachHang k ON k.MaKH = h.MaKH
+                LEFT JOIN TuyenNuoc t ON t.MaTuyen = h.MaTuyen
+                LEFT JOIN LoaiKhachHang l ON l.MaLoaiKH = h.MaLoaiKH
+                OUTER APPLY (
+                    SELECT TOP 1 MaDongHo, SoSeri, ChiSoBanDau, NgayLapDat
+                    FROM DongHo d
+                    WHERE d.MaHopDong = h.MaHopDong
+                    ORDER BY CASE WHEN d.TrangThai = N'Hoạt động' THEN 0 ELSE 1 END, d.NgayLapDat DESC
+                ) dh
+                WHERE h.MaHopDong = @p0";
+
+            DataTable dt = tx != null
+                ? tx.Query(sql, maHopDong.Trim())
+                : new KetNoi().ExecuteQuery(sql, new SqlParameter("@p0", maHopDong.Trim()));
+
+            if (dt.Rows.Count == 0)
+                throw new InvalidOperationException("Không tìm thấy hợp đồng.");
+
+            DataRow r = dt.Rows[0];
+            if (string.Equals(PhienDangNhap.VaiTro, "GhiChiSo", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(Convert.ToString(r["MaNVPhuTrach"]), PhienDangNhap.MaNV ?? string.Empty, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("Bạn chỉ được xuất hợp đồng thuộc tuyến cấp nước được phân công.");
+            }
+
+            DateTime ngayKy = r["NgayKy"] == DBNull.Value ? DateTime.Now : Convert.ToDateTime(r["NgayKy"]);
+            string maHD = Convert.ToString(r["MaHopDong"]).Trim();
+            string hoTen = Convert.ToString(r["HoTen"]).Trim();
+            string cccd = Convert.ToString(r["CCCD_MST"]).Trim();
+            string sdt = Convert.ToString(r["SoDienThoai"]).Trim();
+            string diaChiLH = Convert.ToString(r["DiaChiLienHe"]).Trim();
+            string diaChiSD = Convert.ToString(r["DiaChiSuDung"]).Trim();
+            string tenTuyen = Convert.ToString(r["TenTuyen"]).Trim();
+            string tenLoai = Convert.ToString(r["TenLoaiKH"]).Trim();
+            string maLoai = Convert.ToString(r["MaLoaiKH"]).Trim();
+            int soNK = r["SoNhanKhau"] == DBNull.Value ? 1 : Convert.ToInt32(r["SoNhanKhau"]);
+            decimal heSoDM = r["HeSoDinhMuc"] == DBNull.Value ? 1.00m : Convert.ToDecimal(r["HeSoDinhMuc"]);
+            string trangThai = Convert.ToString(r["TrangThai"]).Trim();
+            if (r["NgayThanhLy"] != DBNull.Value)
+            {
+                trangThai += " (Thanh lý: " + Convert.ToDateTime(r["NgayThanhLy"]).ToString("dd/MM/yyyy") + ")";
+            }
+
+            bool coDongHo = r["MaDongHo"] != DBNull.Value && !string.IsNullOrWhiteSpace(Convert.ToString(r["MaDongHo"]));
+            string soSeri = coDongHo ? Convert.ToString(r["SoSeri"]).Trim() : "..............................";
+            string maDongHo = coDongHo ? Convert.ToString(r["MaDongHo"]).Trim() : "....................";
+            string chiSoDau = coDongHo ? Convert.ToInt32(r["ChiSoBanDau"]).ToString() : "..........";
+            string ngayLapDH = coDongHo && r["NgayLapDat"] != DBNull.Value
+                ? Convert.ToDateTime(r["NgayLapDat"]).ToString("dd/MM/yyyy")
+                : "....../....../..........";
+
+            string ngayStr = ngayKy.Day < 10 ? "0" + ngayKy.Day : ngayKy.Day.ToString();
+            string thangStr = ngayKy.Month <= 2 ? "0" + ngayKy.Month : ngayKy.Month.ToString();
+            string nguoiDaiDien = !string.IsNullOrWhiteSpace(PhienDangNhap.HoTen) ? PhienDangNhap.HoTen : "Ban Giám đốc Công ty";
+
+            ReportDocument doc = new ReportDocument();
+            doc.Load(TimDuongDanRpt("HopDongCapNuoc.rpt"));
+            doc.SetParameterValue("pDonVi", TenDonVi);
+            doc.SetParameterValue("pSoKyHieu", "Số: " + maHD + "/HĐDVCN");
+            doc.SetParameterValue("pDiaDanhNgay", DinhDangNgayNghiDinh30(ngayKy));
+            doc.SetParameterValue("pHomNay", string.Format("Hôm nay, ngày {0} tháng {1} năm {2}, tại {3}, chúng tôi gồm:", ngayStr, thangStr, ngayKy.Year, TenDonVi));
+            doc.SetParameterValue("pBenA_ThongTin",
+                "Tên đơn vị cấp nước: " + TenDonVi + "   |   Điện thoại: 1900 1000\r\n" +
+                "Đại diện tiếp nhận/lập hồ sơ: " + nguoiDaiDien + "   |   Trụ sở chính: Thành phố Hà Nội\r\n" +
+                "Tài khoản số: " + NghiepVuChinh.SoTaiKhoanMacDinh + " tại Ngân hàng " + NghiepVuChinh.NganHangMacDinh + " (" + NghiepVuChinh.ChuTaiKhoanMacDinh + ")");
+            doc.SetParameterValue("pBenB_Ten", "Chủ hộ (hoặc tên cơ quan, tổ chức): " + hoTen);
+            doc.SetParameterValue("pMaKH", "Mã số KH: " + Convert.ToString(r["MaKH"]).Trim());
+            doc.SetParameterValue("pBenB_CCCD", "Số CMND/CCCD/MST: " + (cccd.Length == 0 ? "............................" : cccd));
+            doc.SetParameterValue("pBenB_DienThoai", "Điện thoại: " + (sdt.Length == 0 ? "........................" : sdt));
+            doc.SetParameterValue("pBenB_DiaChiThuongTru", "Nơi thường trú (Trụ sở cơ quan): " + diaChiLH);
+            doc.SetParameterValue("pDiaChiSuDung", "Địa chỉ mua nước (điểm đấu nối): " + diaChiSD);
+            doc.SetParameterValue("pTenTuyen", "Tuyến cấp nước: " + (tenTuyen.Length == 0 ? Convert.ToString(r["MaTuyen"]) : tenTuyen));
+            doc.SetParameterValue("pDoiTuongGia", "Đối tượng giá: " + (tenLoai.Length == 0 ? maLoai : maLoai + " - " + tenLoai));
+            doc.SetParameterValue("pDinhMuc", string.Format("Số nhân khẩu đăng ký: {0} người   |   Hệ số định mức: {1:0.00}   |   Trạng thái HĐ: {2}", soNK, heSoDM, trangThai));
+            doc.SetParameterValue("pDongHo", coDongHo
+                ? string.Format("Đồng hồ đo nước đang lắp đặt: {0} (Số Seri: {1}  |  Chỉ số ban đầu: {2} m³  |  Ngày lắp: {3})", maDongHo, soSeri, chiSoDau, ngayLapDH)
+                : "Đồng hồ đo nước: Chưa gắn đồng hồ hoạt động (cập nhật tại Biên bản lắp đặt / Phụ lục đấu nối)");
+            doc.SetParameterValue("pTenKhachHangKy", hoTen);
+            doc.SetParameterValue("pPhuLucThamChieu", string.Format("(Kèm theo và là một phần không tách rời của Hợp đồng dịch vụ cấp nước số {0}/HĐDVCN ngày {1:dd/MM/yyyy})", maHD, ngayKy));
+            doc.SetParameterValue("pPhuLucNgayDK", ngayKy.ToString("dd/MM/yyyy"));
+            doc.SetParameterValue("pPhuLucSoNguoi", soNK.ToString());
+            doc.SetParameterValue("pPhuLucDinhMuc", heSoDM.ToString("0.00"));
+            doc.SetParameterValue("pPhuLucMucDich", tenLoai.Length == 0 ? maLoai : maLoai + " - " + tenLoai);
+            doc.SetParameterValue("pPhuLucDauNoi",
+                "- Vị trí điểm đấu nối / lắp đặt đồng hồ: " + diaChiSD + " (" + (tenTuyen.Length == 0 ? Convert.ToString(r["MaTuyen"]) : tenTuyen) + ")\r\n" +
+                "- Mã đồng hồ: " + maDongHo + "   |   Số Seri: " + soSeri + "\r\n" +
+                "- Chỉ số ban đầu: " + chiSoDau + " m³   |   Ngày lắp đặt: " + ngayLapDH);
             return doc;
         }
 
@@ -1083,22 +1282,23 @@ namespace QuanLyTienNuoc.Reports
             dtRpt.Columns.Add("GhiChu", typeof(string));
 
             string[] copies = isCash
-                ? new[] { "LIÊN 1: GIAO KHÁCH HÀNG", "LIÊN 2: LƯU KẾ TOÁN" }
-                : new[] { "XÁC NHẬN THANH TOÁN ĐIỆN TỬ" };
+                ? new[] { "Liên 1: Giao khách hàng", "Liên 2: Lưu kế toán" }
+                : new[] { "Bản xác nhận thanh toán điện tử" };
 
+            DateTime ngayThuDt = Convert.ToDateTime(r["NgayThu"]);
             foreach (string lien in copies)
             {
                 dtRpt.Rows.Add(
                     lien,
-                    "Số phiếu: " + Convert.ToString(r["MaPhieuThu"]),
-                    "Thanh toán cho hóa đơn: " + Convert.ToString(r["MaHoaDon"]),
-                    "Ngày thu: " + Convert.ToDateTime(r["NgayThu"]).ToString("dd/MM/yyyy HH:mm"),
-                    "Khách hàng: " + Convert.ToString(r["HoTen"]),
-                    "Địa chỉ: " + Convert.ToString(r["DiaChiLienHe"]),
+                    "Số: " + Convert.ToString(r["MaPhieuThu"]) + "/PT",
+                    "Nội dung thu: Thanh toán tiền nước theo hóa đơn số " + Convert.ToString(r["MaHoaDon"]) + " (" + ngayThuDt.ToString("dd/MM/yyyy HH:mm") + ")",
+                    DinhDangNgayNghiDinh30(ngayThuDt),
+                    "Họ và tên người nộp tiền: " + Convert.ToString(r["HoTen"]),
+                    "Địa chỉ liên hệ: " + Convert.ToString(r["DiaChiLienHe"]),
                     "Hình thức thanh toán: " + Convert.ToString(r["HinhThucTT"]),
                     "Mã giao dịch: " + (r.IsNull("MaGiaoDich") || string.IsNullOrWhiteSpace(Convert.ToString(r["MaGiaoDich"])) ? "—" : Convert.ToString(r["MaGiaoDich"])),
-                    "SỐ TIỀN ĐÃ THU: " + HydroTheme.FormatVnd(Convert.ToDecimal(r["SoTienThu"])),
-                    "NGƯỜI THU TIỀN\n(Ký, ghi rõ họ tên)\n\n" + Convert.ToString(r["NguoiThu"]),
+                    "Số tiền đã thu: " + HydroTheme.FormatVnd(Convert.ToDecimal(r["SoTienThu"])),
+                    Convert.ToString(r["NguoiThu"]),
                     "Ghi chú: " + (r.IsNull("GhiChu") || string.IsNullOrWhiteSpace(Convert.ToString(r["GhiChu"])) ? "Không có" : Convert.ToString(r["GhiChu"])));
             }
 
@@ -1109,7 +1309,7 @@ namespace QuanLyTienNuoc.Reports
             doc.Load(TimDuongDanRpt("PhieuThuTienNuoc.rpt"));
             doc.SetDataSource(ds);
             doc.SetParameterValue("pDonVi", TenDonVi);
-            doc.SetParameterValue("pTieuDePhieu", isCash ? "PHIẾU THU TIỀN NƯỚC SẠCH" : "GIẤY XÁC NHẬN THANH TOÁN TIỀN NƯỚC");
+            doc.SetParameterValue("pTieuDePhieu", isCash ? "PHIẾU THU TIỀN NƯỚC" : "GIẤY XÁC NHẬN THANH TOÁN TIỀN NƯỚC");
             return doc;
         }
 
@@ -1226,10 +1426,13 @@ namespace QuanLyTienNuoc.Reports
         private static string TimDuongDanRpt(string tepRpt)
         {
             string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            string asmDir = Path.GetDirectoryName(typeof(BaoCaoDichVu).Assembly.Location) ?? baseDir;
             string[] candidates = new[]
             {
                 Path.Combine(baseDir, "Reports", tepRpt),
-                Path.GetFullPath(Path.Combine(baseDir, @"..\..\Reports", tepRpt)),
+                Path.Combine(asmDir, "Reports", tepRpt),
+                Path.GetFullPath(Path.Combine(asmDir, @"..\..\Reports", tepRpt)),
+                Path.GetFullPath(Path.Combine(asmDir, @"..\QuanLyTienNuoc\Reports", tepRpt)),
                 Path.Combine(baseDir, tepRpt)
             };
 

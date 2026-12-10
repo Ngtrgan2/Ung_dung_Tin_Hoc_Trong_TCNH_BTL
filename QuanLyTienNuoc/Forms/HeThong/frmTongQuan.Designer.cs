@@ -1023,14 +1023,14 @@
             // 
             // btnThuTien
             // 
-            this.btnThuTien.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(3)))), ((int)(((byte)(105)))), ((int)(((byte)(161)))));
+            this.btnThuTien.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(248)))), ((int)(((byte)(250)))), ((int)(((byte)(252)))));
             this.btnThuTien.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnThuTien.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.btnThuTien.FlatAppearance.BorderSize = 0;
-            this.btnThuTien.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(7)))), ((int)(((byte)(89)))), ((int)(((byte)(133)))));
+            this.btnThuTien.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(203)))), ((int)(((byte)(213)))), ((int)(((byte)(225)))));
+            this.btnThuTien.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(224)))), ((int)(((byte)(242)))), ((int)(((byte)(254)))));
             this.btnThuTien.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnThuTien.Font = new System.Drawing.Font("Segoe UI Semibold", 9.5F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.btnThuTien.ForeColor = System.Drawing.Color.White;
+            this.btnThuTien.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(15)))), ((int)(((byte)(41)))), ((int)(((byte)(66)))));
             this.btnThuTien.Location = new System.Drawing.Point(0, 0);
             this.btnThuTien.Margin = new System.Windows.Forms.Padding(0, 0, 6, 6);
             this.btnThuTien.Name = "btnThuTien";

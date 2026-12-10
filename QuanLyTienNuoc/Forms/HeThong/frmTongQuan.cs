@@ -229,10 +229,8 @@ namespace QuanLyTienNuoc.Forms.HeThong
                 lblPhuHoaDon.Text = soHoaDonChuaThu > 0
                     ? $"Còn phải thu: {DinhDangTien(tongConPhaiThu)}"
                     : "Không có công nợ tồn đọng";
-                lblSoHoaDon.ForeColor = soHoaDonChuaThu > 0
-                    ? Color.FromArgb(180, 83, 9)
-                    : Color.FromArgb(21, 128, 61);
-                lblPhuHoaDon.ForeColor = lblSoHoaDon.ForeColor;
+                lblSoHoaDon.ForeColor = Color.Black;
+                lblPhuHoaDon.ForeColor = Color.Black;
 
                 // 4. Thẻ Sản lượng nước của kỳ ghi số mới nhất
                 DataTable dtSanLuong = db.ExecuteQuery(@"

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using QuanLyTienNuoc.Forms.DanhMuc;
@@ -10,6 +11,8 @@ namespace QuanLyTienNuoc.Forms.HeThong
     {
         private Form _formHienTai;
         private ToolStripMenuItem _menuDangChon;
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
 
         public frmMain()
         {
@@ -19,6 +22,50 @@ namespace QuanLyTienNuoc.Forms.HeThong
             var support = new ToolStripMenuItem("Hỗ trợ / Nhật ký");
             support.Click += (s, e) => MoFormTrongPanel(new frmHoTro(), "Hỗ trợ nghiệp vụ / Nhật ký hệ thống", support);
             Menu.Items.Add(support);
+            KhoiTaoTimKiemChucNang(support);
+        }
+
+        private void KhoiTaoTimKiemChucNang(ToolStripMenuItem supportMenu)
+        {
+            var cbo = new ComboBox
+            {
+                Name = "cboTimChucNang",
+                DropDownStyle = ComboBoxStyle.DropDown,
+                AutoCompleteMode = AutoCompleteMode.SuggestAppend,
+                AutoCompleteSource = AutoCompleteSource.ListItems,
+                Font = new System.Drawing.Font("Segoe UI", 9.25F),
+                Width = 260,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            cbo.Location = new System.Drawing.Point(btnQuayVeTongQuan.Left - cbo.Width - 12, (lblDuongDan.Height - cbo.Height) / 2);
+            var map = new Dictionary<string, Action>(StringComparer.OrdinalIgnoreCase)
+            {
+                { "Bàn làm việc Tổng quan", () => btnQuayVeTongQuan.PerformClick() },
+                { "Báo cáo - Thống kê", () => MoFormTrongPanel(new frmBaoCao(), "Báo cáo - Thống kê", null) },
+                { "Cấu hình đơn giá & Thuế/Phí", () => MoFormTrongPanel(new frmCauHinhGia(), "Hệ thống / Cấu hình đơn giá & Thuế/Phí", null) },
+                { "Đồng hồ nước", () => MoFormTrongPanel(new frmDongHo(), "Danh mục / Quản lý Đồng hồ nước", null) },
+                { "Ghi & Chốt chỉ số nước", () => MoFormTrongPanel(new frmChiSoNuoc(), "Nghiệp vụ / Ghi & Chốt chỉ số nước", null) },
+                { "Hóa đơn (Lập & Quản lý)", () => MoFormTrongPanel(new frmHoaDon(), "Nghiệp vụ / Lập & Quản lý Hóa đơn", null) },
+                { "Hỗ trợ nghiệp vụ / Nhật ký", () => MoFormTrongPanel(new frmHoTro(), "Hỗ trợ nghiệp vụ / Nhật ký hệ thống", supportMenu) },
+                { "Khách hàng & Hợp đồng", () => MoFormTrongPanel(new frmKhachHang(), "Danh mục / Quản lý Khách hàng", null) },
+                { "Nhân viên", () => MoFormTrongPanel(new frmNhanVien(), "Danh mục / Quản lý Nhân viên", null) },
+                { "Tài khoản hệ thống", () => MoFormTrongPanel(new frmTaiKhoan(), "Hệ thống / Quản lý Tài khoản", null) },
+                { "Thu tiền nước", () => MoFormTrongPanel(new frmThuTien(), "Nghiệp vụ / Thu tiền nước", null) },
+                { "Tra cứu lịch sử", () => MoFormTrongPanel(new frmTraCuu(), "Nghiệp vụ / Tra cứu lịch sử", null) },
+                { "Tuyến cấp nước", () => MoFormTrongPanel(new frmTuyenNuoc(), "Danh mục / Quản lý Tuyến cấp nước", null) }
+            };
+            foreach (var k in map.Keys) cbo.Items.Add(k);
+            Action openSelected = () =>
+            {
+                string key = cbo.Text.Trim();
+                if (map.TryGetValue(key, out var act)) { act(); cbo.Text = ""; }
+            };
+            cbo.SelectionChangeCommitted += (s, e) => BeginInvoke(new Action(() => { if (cbo.SelectedItem != null) { cbo.Text = cbo.SelectedItem.ToString(); openSelected(); } }));
+            cbo.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; openSelected(); } };
+            lblDuongDan.Parent.Controls.Add(cbo);
+            cbo.BringToFront();
+            cbo.HandleCreated += (s, e) => SendMessage(cbo.Handle, 0x1703, IntPtr.Zero, "Tìm kiếm chức năng...");
+            if (cbo.IsHandleCreated) SendMessage(cbo.Handle, 0x1703, IntPtr.Zero, "Tìm kiếm chức năng...");
         }
 
         private void CauHinhGiaoDienHeThong()
@@ -111,7 +158,7 @@ namespace QuanLyTienNuoc.Forms.HeThong
             chỉSốNướcToolStripMenuItem.Enabled = laGhiChiSo || laKeToan;
             hoáĐơnToolStripMenuItem.Enabled = laKeToan || laLanhDao;
             thuTiềnToolStripMenuItem.Enabled = laKeToan;
-            báoCáoThốngKêToolStripMenuItem.Enabled = laKeToan || laLanhDao;
+            báoCáoThốngKêToolStripMenuItem.Enabled = laGhiChiSo || laKeToan || laLanhDao;
         }
 
         private void CapNhatDongHo()

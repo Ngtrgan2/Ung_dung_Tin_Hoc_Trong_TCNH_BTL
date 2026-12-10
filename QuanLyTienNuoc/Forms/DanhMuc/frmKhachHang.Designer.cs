@@ -107,6 +107,7 @@
             this.btnKyHopDong = new System.Windows.Forms.Button();
             this.btnCapNhatHD = new System.Windows.Forms.Button();
             this.btnLamMoiHD = new System.Windows.Forms.Button();
+            this.btnXuatHopDong = new System.Windows.Forms.Button();
             this.pnlCardGridHD = new System.Windows.Forms.Panel();
             this.tlpGridHD = new System.Windows.Forms.TableLayoutPanel();
             this.tlpGridHeaderHD = new System.Windows.Forms.TableLayoutPanel();
@@ -1320,7 +1321,7 @@
             this.lblHeSoDinhMuc.Name = "lblHeSoDinhMuc";
             this.lblHeSoDinhMuc.Size = new System.Drawing.Size(195, 18);
             this.lblHeSoDinhMuc.TabIndex = 1;
-            this.lblHeSoDinhMuc.Text = "Hệ số định mức";
+            this.lblHeSoDinhMuc.Text = "Hệ số định mức (SHDC)";
             this.lblHeSoDinhMuc.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             // 
             // numSoNhanKhau
@@ -1426,6 +1427,7 @@
             this.tlpButtonsHD.Controls.Add(this.btnKyHopDong, 0, 0);
             this.tlpButtonsHD.Controls.Add(this.btnCapNhatHD, 1, 0);
             this.tlpButtonsHD.Controls.Add(this.btnLamMoiHD, 0, 1);
+            this.tlpButtonsHD.Controls.Add(this.btnXuatHopDong, 1, 1);
             this.tlpButtonsHD.Dock = System.Windows.Forms.DockStyle.Fill;
             this.tlpButtonsHD.Location = new System.Drawing.Point(0, 403);
             this.tlpButtonsHD.Margin = new System.Windows.Forms.Padding(0);
@@ -1477,7 +1479,6 @@
             // btnLamMoiHD
             // 
             this.btnLamMoiHD.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(248)))), ((int)(((byte)(250)))), ((int)(((byte)(252)))));
-            this.tlpButtonsHD.SetColumnSpan(this.btnLamMoiHD, 2);
             this.btnLamMoiHD.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnLamMoiHD.Dock = System.Windows.Forms.DockStyle.Fill;
             this.btnLamMoiHD.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(203)))), ((int)(((byte)(213)))), ((int)(((byte)(225)))));
@@ -1486,13 +1487,32 @@
             this.btnLamMoiHD.Font = new System.Drawing.Font("Segoe UI Semibold", 9F, System.Drawing.FontStyle.Bold);
             this.btnLamMoiHD.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(15)))), ((int)(((byte)(41)))), ((int)(((byte)(66)))));
             this.btnLamMoiHD.Location = new System.Drawing.Point(0, 41);
-            this.btnLamMoiHD.Margin = new System.Windows.Forms.Padding(0, 4, 0, 0);
+            this.btnLamMoiHD.Margin = new System.Windows.Forms.Padding(0, 4, 4, 0);
             this.btnLamMoiHD.Name = "btnLamMoiHD";
-            this.btnLamMoiHD.Size = new System.Drawing.Size(402, 33);
+            this.btnLamMoiHD.Size = new System.Drawing.Size(197, 33);
             this.btnLamMoiHD.TabIndex = 2;
             this.btnLamMoiHD.Text = "Làm mới";
             this.btnLamMoiHD.UseVisualStyleBackColor = false;
             this.btnLamMoiHD.Click += new System.EventHandler(this.btnLamMoiHD_Click);
+            // 
+            // btnXuatHopDong
+            // 
+            this.btnXuatHopDong.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(248)))), ((int)(((byte)(250)))), ((int)(((byte)(252)))));
+            this.btnXuatHopDong.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnXuatHopDong.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.btnXuatHopDong.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(203)))), ((int)(((byte)(213)))), ((int)(((byte)(225)))));
+            this.btnXuatHopDong.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(224)))), ((int)(((byte)(242)))), ((int)(((byte)(254)))));
+            this.btnXuatHopDong.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnXuatHopDong.Font = new System.Drawing.Font("Segoe UI Semibold", 9F, System.Drawing.FontStyle.Bold);
+            this.btnXuatHopDong.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(15)))), ((int)(((byte)(41)))), ((int)(((byte)(66)))));
+            this.btnXuatHopDong.Location = new System.Drawing.Point(205, 41);
+            this.btnXuatHopDong.Margin = new System.Windows.Forms.Padding(4, 4, 0, 0);
+            this.btnXuatHopDong.Name = "btnXuatHopDong";
+            this.btnXuatHopDong.Size = new System.Drawing.Size(197, 33);
+            this.btnXuatHopDong.TabIndex = 3;
+            this.btnXuatHopDong.Text = "Xuất hợp đồng";
+            this.btnXuatHopDong.UseVisualStyleBackColor = false;
+            this.btnXuatHopDong.Click += new System.EventHandler(this.btnXuatHopDong_Click);
             // 
             // pnlCardGridHD
             // 
@@ -1837,6 +1857,7 @@
         private System.Windows.Forms.Button btnKyHopDong;
         private System.Windows.Forms.Button btnCapNhatHD;
         private System.Windows.Forms.Button btnLamMoiHD;
+        private System.Windows.Forms.Button btnXuatHopDong;
         private System.Windows.Forms.Panel pnlCardGridHD;
         private System.Windows.Forms.TableLayoutPanel tlpGridHD;
         private System.Windows.Forms.TableLayoutPanel tlpGridHeaderHD;

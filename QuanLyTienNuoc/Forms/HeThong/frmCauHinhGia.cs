@@ -13,6 +13,10 @@ namespace QuanLyTienNuoc.Forms.HeThong
         private int dotId, bacId;
         private bool draft, connected;
         private DataTable tiers, taxes;
+        private Button btnXoaDotNhap;
+        private Button btnLuuTatCaBac;
+        private FlowLayoutPanel flpLoaiKH;
+        private string selectedLoaiKH = "";
         private bool CanEdit { get { return PhienDangNhap.VaiTro == "Admin" || PhienDangNhap.VaiTro == "KeToan"; } }
         private bool CanApprove { get { return PhienDangNhap.VaiTro == "Admin" || PhienDangNhap.VaiTro == "LanhDao"; } }
         public frmCauHinhGia()
@@ -24,11 +28,57 @@ namespace QuanLyTienNuoc.Forms.HeThong
             pnlBadgeDotGia.Paint += HydroTheme.PaintBadge;
             pnlGridBacThang.Paint += HydroTheme.PaintGridFrame;
             pnlGridThuePhi.Paint += HydroTheme.PaintGridFrame;
-            ConfigureGrid(dgvBacThang, new[] { "TenLoaiKH", "BacThu", "TenBac", "TuM3", "DenM3", "DinhMucM3", "DonGia" },
-                new[] { "Đối tượng giá", "Bậc", "Tên bậc", "Từ m³", "Đến m³", "Định mức m³", "Đơn giá (₫/m³)" });
+            ConfigureGrid(dgvBacThang, new[] { "TenLoaiKH", "BacThu", "TenBac", "TuM3", "DenM3", "DonGia" },
+                new[] { "Đối tượng giá", "Bậc", "Tên bậc", "Từ m³", "Đến m³", "Đơn giá (₫/m³)" });
             ConfigureGrid(dgvThuePhi, new[] { "TenLoaiKH", "TyLeVAT", "TyLePhiBVMT", "GhiChu" },
                 new[] { "Đối tượng giá", "VAT (%)", "Phí BVMT (%)", "Ghi chú" });
-            lblGhiChuBac.Text = "Chỉ sửa đợt nháp. Định mức 0 = không áp dụng.";
+            lblGhiChuBac.Text = "Chỉ sửa đợt nháp.";
+            lblDinhMucM3.Visible = numDinhMucM3.Visible = false;
+            btnXoaDotNhap = new Button
+            {
+                Name = "btnXoaDotNhap",
+                Text = "Xóa đợt nháp",
+                Size = new System.Drawing.Size(120, 34),
+                Margin = new Padding(0, 0, 8, 0),
+                FlatStyle = FlatStyle.Flat,
+                Font = new System.Drawing.Font("Segoe UI Semibold", 9F, System.Drawing.FontStyle.Bold),
+                BackColor = System.Drawing.Color.FromArgb(254, 242, 242),
+                ForeColor = System.Drawing.Color.FromArgb(185, 28, 28),
+                Cursor = Cursors.Hand,
+                UseVisualStyleBackColor = false
+            };
+            btnXoaDotNhap.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(254, 202, 202);
+            btnXoaDotNhap.Click += (s, e) => Run(DeleteDot);
+            tlpNutDotGia.ColumnCount = 4;
+            tlpNutDotGia.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tlpNutDotGia.Controls.Add(btnXoaDotNhap, 3, 0);
+            cboLocLoaiKH.Visible = false;
+            flpLoaiKH = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                WrapContents = true,
+                Padding = new Padding(0, 0, 0, 8),
+                BackColor = System.Drawing.Color.Transparent
+            };
+            pnlGridBacThang.Controls.Add(flpLoaiKH);
+            dgvBacThang.BringToFront();
+            btnLuuTatCaBac = new Button
+            {
+                Name = "btnLuuTatCaBac",
+                Text = "Lưu tất cả bậc",
+                Dock = DockStyle.Bottom,
+                Height = 34,
+                FlatStyle = FlatStyle.Flat,
+                Font = new System.Drawing.Font("Segoe UI Semibold", 9F, System.Drawing.FontStyle.Bold),
+                BackColor = System.Drawing.Color.FromArgb(3, 105, 161),
+                ForeColor = System.Drawing.Color.White,
+                Cursor = Cursors.Hand,
+                UseVisualStyleBackColor = false
+            };
+            btnLuuTatCaBac.FlatAppearance.BorderSize = 0;
+            btnLuuTatCaBac.Click += (s, e) => Run(SaveAllTiers);
+            pnlGridBacThang.Controls.Add(btnLuuTatCaBac);
             txtTenDotGia.MaxLength = 150; txtTenBac.MaxLength = 100; txtGhiChuThue.MaxLength = 255;
             numTyLeVAT.Maximum = numTyLeBVMT.Maximum = 100;
             numTyLeVAT.DecimalPlaces = numTyLeBVMT.DecimalPlaces = 2;
@@ -62,6 +112,7 @@ namespace QuanLyTienNuoc.Forms.HeThong
                 Bind(cboLoaiKH, types, "MaLoaiKH", "TenLoaiKH"); Bind(cboLoaiKHThue, types, "MaLoaiKH", "TenLoaiKH");
                 var filter = types.Copy(); var all = filter.NewRow(); all["MaLoaiKH"] = ""; all["TenLoaiKH"] = "Tất cả đối tượng"; filter.Rows.InsertAt(all, 0);
                 Bind(cboLocLoaiKH, filter, "MaLoaiKH", "TenLoaiKH");
+                BuildLoaiKHButtons(types);
                 var dots = db.ExecuteQuery("SELECT * FROM DotBangGia ORDER BY NgayHieuLuc DESC, MaDotGia DESC");
                 Bind(cboDotBangGia, dots, "MaDotGia", "TenDotGia");
                 if (selected > 0) cboDotBangGia.SelectedValue = selected;
@@ -77,6 +128,39 @@ namespace QuanLyTienNuoc.Forms.HeThong
                 throw;
             }
             finally { loading = false; UpdatePermissions(); }
+            SelectDot();
+        }
+        private void SaveAllTiers()
+        {
+            dgvBacThang.EndEdit();
+            if (tiers == null) return;
+            var changed = tiers.GetChanges(DataRowState.Modified);
+            if (changed == null || changed.Rows.Count == 0)
+            {
+                MessageBox.Show(this, "Chưa có thay đổi nào trên bảng để lưu.", "Cấu hình giá", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            using (var tx = new GiaoDichNghiepVu())
+            {
+                EnsureDraft(tx);
+                foreach (DataRow r in changed.Rows)
+                {
+                    int id = Convert.ToInt32(r["MaDonGia"]);
+                    int bac = Convert.ToInt32(r["BacThu"]);
+                    string ten = Convert.ToString(r["TenBac"]).Trim();
+                    int from = Convert.ToInt32(r["TuM3"]);
+                    int? to = r["DenM3"] == DBNull.Value ? (int?)null : Convert.ToInt32(r["DenM3"]);
+                    decimal gia = Convert.ToDecimal(r["DonGia"]);
+                    if (ten.Length == 0) throw new InvalidOperationException("Tên bậc không được để trống.");
+                    if (to.HasValue && to <= from) throw new InvalidOperationException("Bậc " + bac + ": Đến m³ phải lớn hơn Từ m³.");
+                    object dinhMuc = to.HasValue ? (object)(to.Value - from) : null;
+                    tx.Execute("UPDATE DonGiaBacThang SET BacThu=@p1,TenBac=@p2,TuM3=@p3,DenM3=@p4,DinhMucM3=@p5,DonGia=@p6 WHERE MaDotGia=@p0 AND MaDonGia=@p7",
+                        dotId, bac, ten, from, to, dinhMuc, gia, id);
+                }
+                tx.Audit("Cập nhật nhanh nhiều bậc giá", "DotBangGia", dotId, null, "Số bậc đã sửa=" + changed.Rows.Count);
+                tx.Commit();
+            }
+            MessageBox.Show(this, "Đã lưu toàn bộ các bậc giá vừa chỉnh sửa.", "Cấu hình giá", MessageBoxButtons.OK, MessageBoxIcon.Information);
             SelectDot();
         }
         private void SelectDot()
@@ -111,6 +195,10 @@ namespace QuanLyTienNuoc.Forms.HeThong
             bool edit = connected && CanEdit && draft;
             btnTaoDotNhap.Enabled = connected && CanEdit;
             btnCapNhatDot.Enabled = btnThemBac.Enabled = btnLuuThuePhi.Enabled = edit;
+            if (btnXoaDotNhap != null) btnXoaDotNhap.Enabled = edit;
+            if (btnLuuTatCaBac != null) btnLuuTatCaBac.Enabled = edit;
+            dgvBacThang.ReadOnly = !edit;
+            if (edit && dgvBacThang.Columns.Contains("TenLoaiKH")) dgvBacThang.Columns["TenLoaiKH"].ReadOnly = true;
             btnCapNhatBac.Enabled = btnXoaBac.Enabled = edit && bacId > 0;
             btnPheDuyetDot.Enabled = connected && CanApprove && draft;
             dtpNgayHetHieuLuc.Enabled = chkCoNgayKetThuc.Checked;
@@ -132,17 +220,85 @@ namespace QuanLyTienNuoc.Forms.HeThong
             using (var tx = new GiaoDichNghiepVu())
             {
                 object end = chkCoNgayKetThuc.Checked ? (object)dtpNgayHetHieuLuc.Value.Date : null;
-                if (create) id = Convert.ToInt32(tx.Scalar("INSERT INTO DotBangGia(TenDotGia,NgayHieuLuc,NgayHetHieuLuc) VALUES(@p0,@p1,@p2); SELECT SCOPE_IDENTITY();", name, dtpNgayHieuLuc.Value.Date, end));
+                if (create)
+                {
+                    id = Convert.ToInt32(tx.Scalar("INSERT INTO DotBangGia(TenDotGia,NgayHieuLuc,NgayHetHieuLuc) VALUES(@p0,@p1,@p2); SELECT SCOPE_IDENTITY();", name, dtpNgayHieuLuc.Value.Date, end));
+                    if (dotId > 0)
+                    {
+                        tx.Execute("INSERT INTO DonGiaBacThang(MaDotGia,MaLoaiKH,BacThu,TenBac,TuM3,DenM3,DinhMucM3,DonGia) SELECT @p0,MaLoaiKH,BacThu,TenBac,TuM3,DenM3,DinhMucM3,DonGia FROM DonGiaBacThang WHERE MaDotGia=@p1", id, dotId);
+                        tx.Execute("INSERT INTO CauHinhThuePhi(MaDotGia,MaLoaiKH,TyLeVAT,TyLePhiBVMT,GhiChu) SELECT @p0,MaLoaiKH,TyLeVAT,TyLePhiBVMT,GhiChu FROM CauHinhThuePhi WHERE MaDotGia=@p1", id, dotId);
+                    }
+                }
                 else { EnsureDraft(tx); tx.Execute("UPDATE DotBangGia SET TenDotGia=@p1,NgayHieuLuc=@p2,NgayHetHieuLuc=@p3 WHERE MaDotGia=@p0", id, name, dtpNgayHieuLuc.Value.Date, end); }
                 tx.Audit(create ? "Tạo đợt giá nháp" : "Cập nhật đợt giá nháp", "DotBangGia", id, null, name + "; Hiệu lực=" + dtpNgayHieuLuc.Value.ToString("yyyy-MM-dd")); tx.Commit();
             }
             Reload(id);
         }
+        private void DeleteDot()
+        {
+            if (dotId == 0 || !draft) throw new InvalidOperationException("Chỉ được xóa đợt giá đang ở trạng thái Nháp.");
+            if (MessageBox.Show(this, "Xóa đợt giá nháp \"" + txtTenDotGia.Text.Trim() + "\" cùng toàn bộ bậc giá và thuế phí của đợt này?", "Xác nhận xóa", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            using (var tx = new GiaoDichNghiepVu())
+            {
+                EnsureDraft(tx);
+                tx.Execute("DELETE FROM DonGiaBacThang WHERE MaDotGia=@p0", dotId);
+                tx.Execute("DELETE FROM CauHinhThuePhi WHERE MaDotGia=@p0", dotId);
+                tx.Execute("DELETE FROM DotBangGia WHERE MaDotGia=@p0", dotId);
+                tx.Audit("Xóa đợt giá nháp", "DotBangGia", dotId, txtTenDotGia.Text.Trim(), null);
+                tx.Commit();
+            }
+            Reload();
+        }
+        private void BuildLoaiKHButtons(DataTable types)
+        {
+            flpLoaiKH.Controls.Clear();
+            foreach (DataRow r in types.Rows)
+            {
+                string ma = Convert.ToString(r["MaLoaiKH"]);
+                string ten = Convert.ToString(r["TenLoaiKH"]);
+                if (string.IsNullOrEmpty(selectedLoaiKH)) selectedLoaiKH = ma;
+                var btn = new Button
+                {
+                    Tag = ma,
+                    Text = ten,
+                    AutoSize = true,
+                    Height = 30,
+                    Padding = new Padding(8, 0, 8, 0),
+                    Margin = new Padding(0, 0, 6, 6),
+                    FlatStyle = FlatStyle.Flat,
+                    Font = new System.Drawing.Font("Segoe UI Semibold", 8.75F, System.Drawing.FontStyle.Bold),
+                    Cursor = Cursors.Hand,
+                    UseVisualStyleBackColor = false
+                };
+                btn.Click += (s, e) =>
+                {
+                    selectedLoaiKH = Convert.ToString(((Button)s).Tag);
+                    UpdateLoaiKHButtonStyles();
+                    FilterTiers();
+                    ResetTier();
+                    cboLoaiKH.SelectedValue = selectedLoaiKH;
+                };
+                flpLoaiKH.Controls.Add(btn);
+            }
+            UpdateLoaiKHButtonStyles();
+        }
+        private void UpdateLoaiKHButtonStyles()
+        {
+            foreach (Control c in flpLoaiKH.Controls)
+            {
+                var b = c as Button;
+                if (b == null) continue;
+                bool active = Convert.ToString(b.Tag) == selectedLoaiKH;
+                b.BackColor = active ? System.Drawing.Color.FromArgb(3, 105, 161) : System.Drawing.Color.FromArgb(241, 245, 249);
+                b.ForeColor = active ? System.Drawing.Color.White : System.Drawing.Color.FromArgb(51, 65, 85);
+                b.FlatAppearance.BorderColor = active ? System.Drawing.Color.FromArgb(3, 105, 161) : System.Drawing.Color.FromArgb(203, 213, 225);
+            }
+        }
         private void FilterTiers()
         {
             if (tiers == null) return;
-            var view = new DataView(tiers); string type = Convert.ToString(cboLocLoaiKH.SelectedValue);
-            if (!string.IsNullOrEmpty(type)) view.RowFilter = "MaLoaiKH='" + type.Replace("'", "''") + "'";
+            var view = new DataView(tiers);
+            if (!string.IsNullOrEmpty(selectedLoaiKH)) view.RowFilter = "MaLoaiKH='" + selectedLoaiKH.Replace("'", "''") + "'";
             dgvBacThang.DataSource = view;
         }
         private void ResetTier()
@@ -162,7 +318,8 @@ namespace QuanLyTienNuoc.Forms.HeThong
                 var overlap = tx.Scalar(@"SELECT COUNT(*) FROM DonGiaBacThang WITH(UPDLOCK,HOLDLOCK) WHERE MaDotGia=@p0 AND MaLoaiKH=@p1 AND MaDonGia<>@p2
                     AND (DenM3 IS NULL OR DenM3>@p3) AND (@p4 IS NULL OR TuM3<@p4)", dotId, cboLoaiKH.SelectedValue, create ? 0 : bacId, from, to);
                 if (Convert.ToInt32(overlap) > 0) throw new InvalidOperationException("Khoảng m³ bị trùng với bậc giá hiện có của đối tượng này.");
-                object[] values = { dotId, cboLoaiKH.SelectedValue, (int)numBacThu.Value, txtTenBac.Text.Trim(), from, to, numDinhMucM3.Value == 0 ? null : (object)(int)numDinhMucM3.Value, numDonGia.Value, bacId };
+                object dinhMuc = to.HasValue ? (object)(to.Value - from) : null;
+                object[] values = { dotId, cboLoaiKH.SelectedValue, (int)numBacThu.Value, txtTenBac.Text.Trim(), from, to, dinhMuc, numDonGia.Value, bacId };
                 if (create) tx.Execute("INSERT INTO DonGiaBacThang(MaDotGia,MaLoaiKH,BacThu,TenBac,TuM3,DenM3,DinhMucM3,DonGia) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7)", values);
                 else tx.Execute("UPDATE DonGiaBacThang SET MaLoaiKH=@p1,BacThu=@p2,TenBac=@p3,TuM3=@p4,DenM3=@p5,DinhMucM3=@p6,DonGia=@p7 WHERE MaDotGia=@p0 AND MaDonGia=@p8", values);
                 tx.Audit(create ? "Thêm bậc giá" : "Sửa bậc giá", "DotBangGia", dotId, null, cboLoaiKH.SelectedValue + "; Bậc=" + numBacThu.Value + "; Giá=" + numDonGia.Value); tx.Commit();
@@ -198,8 +355,7 @@ namespace QuanLyTienNuoc.Forms.HeThong
                 {
                     string key = Convert.ToString(type["MaLoaiKH"]);
                     var list = bands.AsEnumerable().Where(r => Convert.ToString(r["MaLoaiKH"]) == key).ToArray();
-                    bool progressive = type["LaLuyTien"] != DBNull.Value && (bool)type["LaLuyTien"];
-                    if (list.Length != (progressive ? 4 : 1)) throw new InvalidOperationException(type["TenLoaiKH"] + ": cần " + (progressive ? "4 bậc lũy tiến." : "1 đơn giá."));
+                    if (list.Length != 4) throw new InvalidOperationException(type["TenLoaiKH"] + ": cần 4 bậc lũy tiến.");
                     int next = 0;
                     for (int i = 0; i < list.Length; i++)
                     {
@@ -219,8 +375,8 @@ namespace QuanLyTienNuoc.Forms.HeThong
                 foreach (DataRow prior in dots.Rows)
                 {
                     if ((int)prior["MaDotGia"] == dotId || Convert.ToString(prior["TrangThai"]) == "Nháp" || (DateTime)prior["NgayHieuLuc"] > end || (!prior.IsNull("NgayHetHieuLuc") && (DateTime)prior["NgayHetHieuLuc"] < start)) continue;
-                    if (!prior.IsNull("NgayHetHieuLuc") || (DateTime)prior["NgayHieuLuc"] >= start)
-                        throw new InvalidOperationException("Thời gian hiệu lực trùng lịch một đợt giá đã duyệt. Hãy chọn khoảng thời gian khác.");
+                    if ((DateTime)prior["NgayHieuLuc"] >= start)
+                        throw new InvalidOperationException("Đã có đợt giá duyệt có ngày hiệu lực từ " + ((DateTime)prior["NgayHieuLuc"]).ToString("dd/MM/yyyy") + " trở đi.");
                     if (Convert.ToInt32(tx.Scalar("SELECT COUNT(*) FROM HoaDon WITH(UPDLOCK,HOLDLOCK) WHERE MaDotGia=@p0 AND (KyNam*12+KyThang>=@p1 OR NgayLap>=@p2) AND TrangThai<>N'Đã hủy'", prior["MaDotGia"], start.Year*12+start.Month, start)) > 0)
                         throw new InvalidOperationException("Đợt cũ đã có hóa đơn từ kỳ hiệu lực mới trở đi. Không thể rút ngắn thời hạn đợt cũ.");
                     tx.Execute("UPDATE DotBangGia SET NgayHetHieuLuc=@p1,TrangThai=CASE WHEN @p1<CAST(GETDATE() AS date) THEN N'Hết hiệu lực' ELSE TrangThai END WHERE MaDotGia=@p0", prior["MaDotGia"], start.AddDays(-1));

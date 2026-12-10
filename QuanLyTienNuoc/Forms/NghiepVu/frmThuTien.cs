@@ -4,9 +4,15 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Drawing;
 using System.Globalization;
+using System.IO;
+using System.Net;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using QuanLyTienNuoc.DAL;
 using QuanLyTienNuoc.Forms.HeThong;
+using QuanLyTienNuoc.Reports;
 using QuanLyTienNuoc.UI;
 
 namespace QuanLyTienNuoc.Forms.NghiepVu
@@ -26,10 +32,25 @@ namespace QuanLyTienNuoc.Forms.NghiepVu
         private string _trangThaiPhieuDangChon;
         private decimal _soTienPhieuDangChon;
 
+        private Panel _pnlThongTinCK;
+        private TableLayoutPanel _tlpThongTinCK;
+        private Panel _pnlKhungQr;
+        private PictureBox _picVietQr;
+        private Label _lblTrangThaiQr;
+        private Label _lblNganHangVaStk;
+        private Label _lblChuTaiKhoan;
+        private Label _lblSoTienChuyen;
+        private Label _lblNoiDungChuyen;
+        private Button _btnCopyStk;
+        private Timer _qrDebounceTimer;
+        private int _qrRequestSeq;
+        private string _lastLoadedQrUrl;
+
         public frmThuTien()
         {
             InitializeComponent();
             HydroTheme.ApplyFormDefaults(this);
+            KhoiTaoKhungChuyenKhoanVietQr();
             DangKySuKienGiaoDien();
             CauHinhBangDuLieu();
             KhoiTaoDanhMucBoLoc();
@@ -547,6 +568,7 @@ namespace QuanLyTienNuoc.Forms.NghiepVu
             txtGhiChuThu.Clear();
             btnXacNhanThu.Enabled = false;
             btnDienDu100.Enabled = false;
+            CapNhatGiaoDienThanhToan(true);
         }
 
         private void DatLaiPhieuThuDangChon()
@@ -604,6 +626,7 @@ namespace QuanLyTienNuoc.Forms.NghiepVu
 
             btnXacNhanThu.Enabled = _conPhaiThuDangChon > 0m;
             btnDienDu100.Enabled = _conPhaiThuDangChon > 0m;
+            CapNhatGiaoDienThanhToan(true);
         }
 
         private void CapNhatPhieuThuDangChon()
@@ -814,6 +837,467 @@ namespace QuanLyTienNuoc.Forms.NghiepVu
             string hinhThuc = cboHinhThucTT.SelectedItem != null ? cboHinhThucTT.SelectedItem.ToString() : "Tiền mặt";
             bool laTienMat = string.Equals(hinhThuc, "Tiền mặt", StringComparison.OrdinalIgnoreCase);
             lblNhanMaGiaoDich.Text = laTienMat ? "Mã giao dịch (tùy chọn)" : "Mã giao dịch / Tham chiếu";
+            CapNhatGiaoDienThanhToan(true);
+        }
+
+        private void KhoiTaoKhungChuyenKhoanVietQr()
+        {
+            try { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; } catch { }
+
+            pnlCardQuayThu.AutoScroll = true;
+            tlpQuayThu.Dock = DockStyle.Top;
+            tlpQuayThu.RowStyles[4] = new RowStyle(SizeType.Absolute, 118F);
+
+            _pnlThongTinCK = new Panel
+            {
+                Name = "pnlThongTinCK",
+                BackColor = Color.FromArgb(240, 249, 255),
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 4, 0, 4),
+                Padding = new Padding(8, 6, 8, 6),
+                Visible = false
+            };
+            _pnlThongTinCK.Paint += HydroTheme.PaintGridFrame;
+
+            _tlpThongTinCK = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1,
+                BackColor = Color.Transparent,
+                Margin = new Padding(0)
+            };
+            _tlpThongTinCK.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 0F));
+            _tlpThongTinCK.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            _tlpThongTinCK.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+            _pnlKhungQr = new Panel
+            {
+                BackColor = Color.White,
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 0, 10, 0),
+                Padding = new Padding(4),
+                Cursor = Cursors.Hand,
+                Visible = false
+            };
+            _pnlKhungQr.Paint += HydroTheme.PaintGridFrame;
+
+            _picVietQr = new PictureBox
+            {
+                Name = "picVietQr",
+                Dock = DockStyle.Fill,
+                SizeMode = PictureBoxSizeMode.Zoom,
+                BackColor = Color.White,
+                Cursor = Cursors.Hand
+            };
+            _picVietQr.Click += (s, e) => MoHopThoaiPhongToQr();
+
+            _lblTrangThaiQr = new Label
+            {
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleCenter,
+                Font = new Font("Segoe UI", 8F, FontStyle.Regular),
+                ForeColor = Color.FromArgb(100, 116, 139),
+                BackColor = Color.White,
+                Text = "Đang tạo VietQR...",
+                Cursor = Cursors.Hand,
+                Visible = false
+            };
+            _lblTrangThaiQr.Click += (s, e) => TaiAnhVietQrAsync(true);
+
+            _pnlKhungQr.Controls.Add(_lblTrangThaiQr);
+            _pnlKhungQr.Controls.Add(_picVietQr);
+
+            var tlpChiTietCK = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 5,
+                BackColor = Color.Transparent,
+                Margin = new Padding(0)
+            };
+            tlpChiTietCK.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tlpChiTietCK.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tlpChiTietCK.RowStyles.Add(new RowStyle(SizeType.Absolute, 23F));
+            tlpChiTietCK.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
+            tlpChiTietCK.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
+            tlpChiTietCK.RowStyles.Add(new RowStyle(SizeType.Absolute, 21F));
+            tlpChiTietCK.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+            _lblNganHangVaStk = new Label
+            {
+                Name = "lblNganHangVaStk",
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(3, 105, 161),
+                AutoEllipsis = true,
+                Margin = new Padding(0)
+            };
+
+            _btnCopyStk = new Button
+            {
+                Name = "btnCopyStk",
+                Text = "Copy STK",
+                AutoSize = true,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.White,
+                ForeColor = Color.FromArgb(15, 41, 66),
+                Font = new Font("Segoe UI", 7.75F, FontStyle.Regular),
+                Cursor = Cursors.Hand,
+                Margin = new Padding(4, 0, 0, 1),
+                Padding = new Padding(4, 0, 4, 0)
+            };
+            _btnCopyStk.FlatAppearance.BorderColor = Color.FromArgb(186, 230, 253);
+            _btnCopyStk.Click += (s, e) =>
+            {
+                try
+                {
+                    Clipboard.SetText(NghiepVuChinh.SoTaiKhoanMacDinh);
+                    _btnCopyStk.Text = "Đã chép";
+                }
+                catch { }
+            };
+
+            var lblSoTaiKhoan = new Label
+            {
+                Name = "lblSoTaiKhoanMacDinh",
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(15, 41, 66),
+                Text = "STK: " + NghiepVuChinh.SoTaiKhoanMacDinh,
+                AutoEllipsis = true,
+                Margin = new Padding(0)
+            };
+
+            _lblChuTaiKhoan = new Label
+            {
+                Name = "lblChuTaiKhoan",
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(15, 23, 42),
+                AutoEllipsis = true,
+                Margin = new Padding(0)
+            };
+
+            _lblSoTienChuyen = new Label
+            {
+                Name = "lblSoTienChuyen",
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Font = new Font("Segoe UI Semibold", 8.75F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(180, 83, 9),
+                AutoEllipsis = true,
+                Margin = new Padding(0)
+            };
+
+            _lblNoiDungChuyen = new Label
+            {
+                Name = "lblNoiDungChuyen",
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.TopLeft,
+                Font = new Font("Segoe UI", 8F, FontStyle.Regular),
+                ForeColor = Color.FromArgb(71, 85, 105),
+                AutoEllipsis = true,
+                Margin = new Padding(0, 1, 0, 0)
+            };
+
+            tlpChiTietCK.Controls.Add(_lblNganHangVaStk, 0, 0);
+            tlpChiTietCK.Controls.Add(_btnCopyStk, 1, 0);
+            tlpChiTietCK.Controls.Add(lblSoTaiKhoan, 0, 1);
+            tlpChiTietCK.SetColumnSpan(lblSoTaiKhoan, 2);
+            tlpChiTietCK.Controls.Add(_lblChuTaiKhoan, 0, 2);
+            tlpChiTietCK.SetColumnSpan(_lblChuTaiKhoan, 2);
+            tlpChiTietCK.Controls.Add(_lblSoTienChuyen, 0, 3);
+            tlpChiTietCK.SetColumnSpan(_lblSoTienChuyen, 2);
+            tlpChiTietCK.Controls.Add(_lblNoiDungChuyen, 0, 4);
+            tlpChiTietCK.SetColumnSpan(_lblNoiDungChuyen, 2);
+
+            _tlpThongTinCK.Controls.Add(_pnlKhungQr, 0, 0);
+            _tlpThongTinCK.Controls.Add(tlpChiTietCK, 1, 0);
+            _pnlThongTinCK.Controls.Add(_tlpThongTinCK);
+
+            tlpNhapThu.SuspendLayout();
+            tlpNhapThu.Controls.Remove(lblNhanGhiChu);
+            tlpNhapThu.Controls.Remove(txtGhiChuThu);
+            tlpNhapThu.Controls.Remove(btnXacNhanThu);
+
+            tlpNhapThu.RowCount = 7;
+            tlpNhapThu.RowStyles.Clear();
+            tlpNhapThu.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
+            tlpNhapThu.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
+            tlpNhapThu.RowStyles.Add(new RowStyle(SizeType.Absolute, 52F));
+            tlpNhapThu.RowStyles.Add(new RowStyle(SizeType.Absolute, 0F));
+            tlpNhapThu.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
+            tlpNhapThu.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
+            tlpNhapThu.RowStyles.Add(new RowStyle(SizeType.Absolute, 46F));
+
+            tlpNhapThu.Controls.Add(_pnlThongTinCK, 0, 3);
+            tlpNhapThu.Controls.Add(lblNhanGhiChu, 0, 4);
+            tlpNhapThu.Controls.Add(txtGhiChuThu, 0, 5);
+            tlpNhapThu.Controls.Add(btnXacNhanThu, 0, 6);
+            tlpNhapThu.ResumeLayout(true);
+
+            _qrDebounceTimer = new Timer { Interval = 240 };
+            _qrDebounceTimer.Tick += (s, e) =>
+            {
+                _qrDebounceTimer.Stop();
+                TaiAnhVietQrAsync(false);
+            };
+
+            numSoTienThu.ValueChanged += (s, e) => CapNhatGiaoDienThanhToan(false);
+            FormClosed += (s, e) =>
+            {
+                _qrRequestSeq++;
+                if (_qrDebounceTimer != null) { _qrDebounceTimer.Stop(); _qrDebounceTimer.Dispose(); }
+                if (_picVietQr != null && _picVietQr.Image != null) { _picVietQr.Image.Dispose(); _picVietQr.Image = null; }
+            };
+        }
+
+        private decimal LaySoTienThanhToanHienTai()
+        {
+            if (numSoTienThu.Value > 0m) return numSoTienThu.Value;
+            return _conPhaiThuDangChon > 0m ? _conPhaiThuDangChon : 0m;
+        }
+
+        private void CapNhatGiaoDienThanhToan(bool taiQrNgay)
+        {
+            if (_pnlThongTinCK == null) return;
+
+            string hinhThuc = cboHinhThucTT.SelectedItem != null ? cboHinhThucTT.SelectedItem.ToString() : "Tiền mặt";
+            bool laChuyenKhoan = string.Equals(hinhThuc, "Chuyển khoản", StringComparison.OrdinalIgnoreCase);
+            bool laVietQr = string.Equals(hinhThuc, "VietQR", StringComparison.OrdinalIgnoreCase);
+
+            if (_btnCopyStk != null && _btnCopyStk.Text != "Copy STK")
+                _btnCopyStk.Text = "Copy STK";
+
+            if (!laChuyenKhoan && !laVietQr)
+            {
+                _qrDebounceTimer.Stop();
+                _pnlThongTinCK.Visible = false;
+                tlpNhapThu.RowStyles[3].Height = 0F;
+                CapNhatChieuCaoQuayThu(0);
+                return;
+            }
+
+            decimal soTien = LaySoTienThanhToanHienTai();
+            string noiDung = NghiepVuChinh.TaoNoiDungChuyenKhoan(_maHoaDonDangChon);
+
+            _lblNganHangVaStk.Text = NghiepVuChinh.NganHangMacDinh;
+            _lblChuTaiKhoan.Text = "Chủ TK: " + NghiepVuChinh.ChuTaiKhoanMacDinh;
+            _lblSoTienChuyen.Text = soTien > 0m
+                ? "Số tiền TT: " + HydroTheme.FormatVnd(soTien)
+                : "Số tiền TT: (Chọn hóa đơn còn nợ)";
+            _lblNoiDungChuyen.Text = laVietQr
+                ? "ND: " + noiDung + "\r\n(Bấm vào mã QR để phóng to)"
+                : "Nội dung CK: " + noiDung;
+
+            int extraHeight = laVietQr ? 156 : 122;
+            _pnlKhungQr.Visible = laVietQr;
+            _tlpThongTinCK.ColumnStyles[0].Width = laVietQr ? 140F : 0F;
+            _pnlThongTinCK.Visible = true;
+            tlpNhapThu.RowStyles[3].Height = extraHeight;
+            CapNhatChieuCaoQuayThu(extraHeight);
+
+            if (laVietQr)
+            {
+                if (taiQrNgay)
+                {
+                    _qrDebounceTimer.Stop();
+                    TaiAnhVietQrAsync(false);
+                }
+                else
+                {
+                    _qrDebounceTimer.Stop();
+                    _qrDebounceTimer.Start();
+                }
+            }
+            else
+            {
+                _qrDebounceTimer.Stop();
+            }
+        }
+
+        private void CapNhatChieuCaoQuayThu(int extraHeight)
+        {
+            int nhapThuHeight = 206 + extraHeight;
+            tlpQuayThu.RowStyles[2] = new RowStyle(SizeType.Absolute, nhapThuHeight);
+            tlpQuayThu.Height = 28 + 134 + nhapThuHeight + 14 + 118;
+        }
+
+        private void TaiAnhVietQrAsync(bool buocTaiLai)
+        {
+            string url = NghiepVuChinh.TaoUrlVietQr(LaySoTienThanhToanHienTai(), _maHoaDonDangChon);
+            if (!buocTaiLai && string.Equals(url, _lastLoadedQrUrl, StringComparison.Ordinal) && _picVietQr.Image != null)
+            {
+                _lblTrangThaiQr.Visible = false;
+                _picVietQr.Visible = true;
+                return;
+            }
+
+            int reqId = ++_qrRequestSeq;
+            _picVietQr.Visible = false;
+            _lblTrangThaiQr.Text = "Đang tạo\r\nVietQR...";
+            _lblTrangThaiQr.Visible = true;
+
+            Task.Run(() =>
+            {
+                try
+                {
+                    var req = (HttpWebRequest)WebRequest.Create(url);
+                    req.Timeout = 7000;
+                    req.ReadWriteTimeout = 7000;
+                    req.UserAgent = "QuanLyTienNuoc/1.0";
+                    using (var resp = (HttpWebResponse)req.GetResponse())
+                    using (var stream = resp.GetResponseStream())
+                    using (var ms = new MemoryStream())
+                    {
+                        stream.CopyTo(ms);
+                        byte[] raw = ms.ToArray();
+                        Bitmap bmp = GiaiMaAnhVietQr(raw);
+                        if (bmp == null) throw new InvalidOperationException("Không giải mã được ảnh VietQR.");
+                        if (IsDisposed || !IsHandleCreated)
+                        {
+                            bmp.Dispose();
+                            return;
+                        }
+                        BeginInvoke(new Action(() =>
+                        {
+                            if (IsDisposed || reqId != _qrRequestSeq)
+                            {
+                                bmp.Dispose();
+                                return;
+                            }
+                            Image old = _picVietQr.Image;
+                            _picVietQr.Image = bmp;
+                            if (old != null) old.Dispose();
+                            _lastLoadedQrUrl = url;
+                            _lblTrangThaiQr.Visible = false;
+                            _picVietQr.Visible = true;
+                        }));
+                    }
+                }
+                catch
+                {
+                    if (!IsDisposed && IsHandleCreated)
+                    {
+                        try
+                        {
+                            BeginInvoke(new Action(() =>
+                            {
+                                if (IsDisposed || reqId != _qrRequestSeq) return;
+                                _picVietQr.Visible = false;
+                                _lblTrangThaiQr.Text = "Lỗi mạng QR\r\n(Bấm thử lại)";
+                                _lblTrangThaiQr.Visible = true;
+                            }));
+                        }
+                        catch { }
+                    }
+                }
+            });
+        }
+
+        private static Bitmap GiaiMaAnhVietQr(byte[] raw)
+        {
+            if (raw == null || raw.Length == 0) return null;
+
+            string head = Encoding.UTF8.GetString(raw, 0, Math.Min(raw.Length, 64)).TrimStart();
+            if (!head.StartsWith("<svg", StringComparison.OrdinalIgnoreCase) && !head.StartsWith("<?xml", StringComparison.OrdinalIgnoreCase))
+            {
+                using (var ms = new MemoryStream(raw))
+                using (var img = Image.FromStream(ms))
+                {
+                    return new Bitmap(img);
+                }
+            }
+
+            string svg = Encoding.UTF8.GetString(raw);
+            Match mGrid = Regex.Match(svg, @"<rect\s+width=""(\d+)""\s+height=""\d+""\s+fill=""#ffffff""\s*/>\s*<path\s+fill=""#[0-9a-fA-F]+""\s+d=""([^""]+)""");
+            if (!mGrid.Success) return null;
+
+            int gridSize = int.Parse(mGrid.Groups[1].Value, CultureInfo.InvariantCulture);
+            string pathData = mGrid.Groups[2].Value;
+            if (gridSize <= 0 || gridSize > 250) return null;
+
+            const int pad = 2;
+            const int scale = 6;
+            int pxSize = (gridSize + pad * 2) * scale;
+            var bmp = new Bitmap(pxSize, pxSize);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.Clear(Color.White);
+                foreach (Match cmd in Regex.Matches(pathData, @"M(\d+)\s+(\d+)h(\d+)v(\d+)"))
+                {
+                    int x = int.Parse(cmd.Groups[1].Value, CultureInfo.InvariantCulture);
+                    int y = int.Parse(cmd.Groups[2].Value, CultureInfo.InvariantCulture);
+                    int w = int.Parse(cmd.Groups[3].Value, CultureInfo.InvariantCulture);
+                    int h = int.Parse(cmd.Groups[4].Value, CultureInfo.InvariantCulture);
+                    g.FillRectangle(Brushes.Black, (x + pad) * scale, (y + pad) * scale, w * scale, h * scale);
+                }
+            }
+            return bmp;
+        }
+
+        private void MoHopThoaiPhongToQr()
+        {
+            if (_picVietQr == null || _picVietQr.Image == null)
+            {
+                TaiAnhVietQrAsync(true);
+                return;
+            }
+
+            decimal soTien = LaySoTienThanhToanHienTai();
+            string noiDung = NghiepVuChinh.TaoNoiDungChuyenKhoan(_maHoaDonDangChon);
+
+            using (var dlg = new Form())
+            {
+                dlg.Text = "Quét mã thanh toán VietQR — " + NghiepVuChinh.NganHangMacDinh;
+                dlg.StartPosition = FormStartPosition.CenterParent;
+                dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dlg.MaximizeBox = false;
+                dlg.MinimizeBox = false;
+                dlg.BackColor = Color.White;
+                dlg.ClientSize = new Size(380, 470);
+
+                var picLarge = new PictureBox
+                {
+                    Image = _picVietQr.Image,
+                    SizeMode = PictureBoxSizeMode.Zoom,
+                    Location = new Point(40, 16),
+                    Size = new Size(300, 300),
+                    BackColor = Color.White
+                };
+
+                var lblInfo = new Label
+                {
+                    Location = new Point(20, 324),
+                    Size = new Size(340, 96),
+                    TextAlign = ContentAlignment.TopCenter,
+                    Font = new Font("Segoe UI Semibold", 9.75F, FontStyle.Bold),
+                    ForeColor = Color.FromArgb(15, 23, 42),
+                    Text = NghiepVuChinh.NganHangMacDinh + " — " + NghiepVuChinh.SoTaiKhoanMacDinh + "\r\n" +
+                           NghiepVuChinh.ChuTaiKhoanMacDinh + "\r\n" +
+                           "Số tiền: " + HydroTheme.FormatVnd(soTien) + "\r\n" +
+                           "Nội dung: " + noiDung
+                };
+
+                var btnClose = new Button
+                {
+                    Text = "Đóng",
+                    DialogResult = DialogResult.OK,
+                    Location = new Point(140, 426),
+                    Size = new Size(100, 32),
+                    FlatStyle = FlatStyle.Flat
+                };
+
+                dlg.Controls.Add(picLarge);
+                dlg.Controls.Add(lblInfo);
+                dlg.Controls.Add(btnClose);
+                dlg.AcceptButton = btnClose;
+                dlg.ShowDialog(this);
+            }
         }
 
         private void btnXacNhanThu_Click(object sender, EventArgs e)
@@ -857,15 +1341,10 @@ namespace QuanLyTienNuoc.Forms.NghiepVu
             try
             {
                 if (string.IsNullOrEmpty(_maPhieuThuDangChon)) throw new InvalidOperationException("Chọn phiếu thu cần in.");
-                var rows = new KetNoi().ExecuteQuery(@"SELECT p.*,k.HoTen,k.DiaChiLienHe,n.HoTen AS NguoiThu FROM PhieuThu p JOIN HoaDon h ON h.MaHoaDon=p.MaHoaDon JOIN KhachHang k ON k.MaKH=h.MaKH JOIN NhanVien n ON n.MaNV=p.MaNVThu WHERE p.MaPhieuThu=@id",new SqlParameter("@id",_maPhieuThuDangChon));
-                if(rows.Rows.Count==0)throw new InvalidOperationException("Không tìm thấy phiếu thu.");
-                var r=rows.Rows[0];
-                if(Convert.ToString(r["TrangThai"])!="Hợp lệ")throw new InvalidOperationException("Phiếu thu đã hủy, không thể in xác nhận thanh toán.");
-                bool cash=Convert.ToString(r["HinhThucTT"])=="Tiền mặt";
-                string body=(cash?"PHIẾU THU TIỀN NƯỚC":"GIẤY XÁC NHẬN THANH TOÁN TIỀN NƯỚC")+"\nMã phiếu: "+r["MaPhieuThu"]+"\nHóa đơn: "+r["MaHoaDon"]+"\nNgày thu: "+((DateTime)r["NgayThu"]).ToString("dd/MM/yyyy HH:mm")+"\nKhách hàng: "+r["HoTen"]+"\nĐịa chỉ: "+r["DiaChiLienHe"]+"\nSố tiền: "+HydroTheme.FormatVnd((decimal)r["SoTienThu"])+"\nHình thức: "+r["HinhThucTT"]+"\nMã giao dịch: "+r["MaGiaoDich"]+"\nNgười thu: "+r["NguoiThu"]+"\nGhi chú: "+r["GhiChu"]+"\n\nNgười nộp tiền                         Người thu tiền\n(Ký, ghi rõ họ tên)                    (Ký, ghi rõ họ tên)\n\n\n";
-                NghiepVuUI.Print(this,"Phiếu thu tiền nước",cash?"LIÊN 1: GIAO KHÁCH HÀNG\n"+body+"\nLIÊN 2: LƯU KẾ TOÁN\n"+body:body);
+                using (var viewer = new frmXemBaoCaoCrystal(BaoCaoDichVu.TaoReportPhieuThu(_maPhieuThuDangChon), "Phiếu thu tiền nước — " + _maPhieuThuDangChon, "PhieuThu_" + _maPhieuThuDangChon))
+                    viewer.ShowDialog(this);
             }
-            catch(Exception ex){MessageBox.Show(this,ex.Message,"In phiếu thu");}
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "In phiếu thu"); }
         }
     }
 }

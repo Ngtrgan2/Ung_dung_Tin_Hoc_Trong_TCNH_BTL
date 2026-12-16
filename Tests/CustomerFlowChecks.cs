@@ -23,9 +23,10 @@ class CustomerFlowChecks
    string id="CHECK"+Guid.NewGuid().ToString("N").Substring(0,8);
    DanhMucNghiepVu.SaveRoute(tx,null,id,"Test","","",true);
    Reject(()=>DanhMucNghiepVu.SaveRoute(tx,null,id+"X","Test","",PhienDangNhap.MaNV,true));
-   DanhMucNghiepVu.SaveCustomer(tx,true,id,"Test","","Test","","","Đang hoạt động");
+   Reject(()=>DanhMucNghiepVu.SaveCustomer(tx,true,id,"Test","","Test","","","Đang hoạt động"));
+   DanhMucNghiepVu.SaveCustomer(tx,true,id,"Test",id,"Test","","","Đang hoạt động");
    DanhMucNghiepVu.SaveContract(tx,true,id,id,id,"SH","Test",4,1,DateTime.Today,null,"Đang hiệu lực"); count++;
-   Reject(()=>DanhMucNghiepVu.SaveCustomer(tx,false,id,"Test","","Test","","","Ngừng giao dịch"));
+   Reject(()=>DanhMucNghiepVu.SaveCustomer(tx,false,id,"Test",id,"Test","","","Ngừng giao dịch"));
    tx.Execute("UPDATE HopDong SET TrangThai=N'Tạm ngừng' WHERE MaHopDong=@p0",id);
    var route=tx.Query("SELECT *,N'Hoạt động' AS TenTrangThai FROM TuyenNuoc WHERE MaTuyen=@p0",id).Rows[0];
    var original=route.Table.Clone(); original.Columns.Remove("TrangThai"); original.Columns["TenTrangThai"].ColumnName="TrangThai";
@@ -50,7 +51,7 @@ class CustomerFlowChecks
    PhienDangNhap.VaiTro=prevRole; PhienDangNhap.MaNV=prevNv;
    Reject(()=>DanhMucNghiepVu.SaveContract(tx,false,id,id,id,"SH","Test",4,1,DateTime.Today,DateTime.Today,"Đã thanh lý"));
    PhienDangNhap.VaiTro="KeToan";
-   Reject(()=>DanhMucNghiepVu.SaveCustomer(tx,true,id+"X","Test","","Test","","","Đang hoạt động"));
+   Reject(()=>DanhMucNghiepVu.SaveCustomer(tx,true,id+"X","Test",id+"X","Test","","","Đang hoạt động"));
    PhienDangNhap.VaiTro="Admin";
   }
   Console.WriteLine("PASS: "+count+" checks; database fixtures rolled back.");

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Data;
 using QuanLyTienNuoc.Forms.HeThong;
 
@@ -20,6 +20,7 @@ namespace QuanLyTienNuoc.DAL
             RequireCustomer(tx, id);
             id = NghiepVuChinh.Required(id, 20, "Mã khách hàng");
             name = NghiepVuChinh.Required(name, 100, "Tên khách hàng");
+            identity = NghiepVuChinh.Required(identity, 20, "Số CCCD / Mã số thuế");
             address = NghiepVuChinh.Required(address, 255, "Địa chỉ");
             var current = tx.Query("SELECT * FROM KhachHang WITH(UPDLOCK,HOLDLOCK) WHERE MaKH=@p0", id);
             if (create ? current.Rows.Count != 0 : current.Rows.Count != 1) throw new InvalidOperationException("Mã khách hàng đã tồn tại hoặc không còn tồn tại. Hãy làm mới.");
@@ -27,9 +28,9 @@ namespace QuanLyTienNuoc.DAL
             if (status == "Ngừng giao dịch" && (Convert.ToInt32(tx.Scalar("SELECT COUNT(*) FROM HopDong WITH(UPDLOCK,HOLDLOCK) WHERE MaKH=@p0 AND TrangThai<>N'Đã thanh lý'", id)) > 0
                 || Convert.ToInt32(tx.Scalar("SELECT COUNT(*) FROM HoaDon WITH(UPDLOCK,HOLDLOCK) WHERE MaKH=@p0 AND TrangThai<>N'Đã hủy' AND TongTienThanhToan>SoTienDaThu", id)) > 0))
                 throw new InvalidOperationException("Cần thanh lý các hợp đồng và thanh toán hết công nợ trước khi ngừng giao dịch.");
-            if (!string.IsNullOrEmpty(identity) && Convert.ToInt32(tx.Scalar("SELECT COUNT(*) FROM KhachHang WHERE CCCD_MST=@p0 AND MaKH<>@p1", identity, id)) > 0)
+            if (Convert.ToInt32(tx.Scalar("SELECT COUNT(*) FROM KhachHang WHERE CCCD_MST=@p0 AND MaKH<>@p1", identity, id)) > 0)
                 throw new InvalidOperationException("CCCD / MST đã thuộc khách hàng khác.");
-            object[] args = { id, name, string.IsNullOrEmpty(identity) ? null : identity, address, string.IsNullOrEmpty(phone) ? null : phone, string.IsNullOrEmpty(email) ? null : email, status };
+            object[] args = { id, name, identity, address, string.IsNullOrEmpty(phone) ? null : phone, string.IsNullOrEmpty(email) ? null : email, status };
             tx.Execute(create ? "INSERT INTO KhachHang(MaKH,HoTen,CCCD_MST,DiaChiLienHe,SoDienThoai,Email,TrangThai) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6)"
                 : "UPDATE KhachHang SET HoTen=@p1,CCCD_MST=@p2,DiaChiLienHe=@p3,SoDienThoai=@p4,Email=@p5,TrangThai=@p6 WHERE MaKH=@p0", args);
             tx.Audit("Lưu khách hàng", "KhachHang", id, create ? null : string.Join(";", current.Rows[0].ItemArray), string.Join(";", args));

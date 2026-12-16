@@ -554,7 +554,7 @@
             this.lblCCCD.Name = "lblCCCD";
             this.lblCCCD.Size = new System.Drawing.Size(196, 19);
             this.lblCCCD.TabIndex = 0;
-            this.lblCCCD.Text = "Số CCCD / Mã số thuế";
+            this.lblCCCD.Text = "Số CCCD / Mã số thuế (*)";
             this.lblCCCD.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             // 
             // lblSoDienThoai

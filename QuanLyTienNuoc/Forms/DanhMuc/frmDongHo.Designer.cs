@@ -1,4 +1,4 @@
-﻿namespace QuanLyTienNuoc.Forms.DanhMuc
+namespace QuanLyTienNuoc.Forms.DanhMuc
 {
     partial class frmDongHo
     {
